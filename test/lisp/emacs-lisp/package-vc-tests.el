@@ -2,7 +2,7 @@
 
 ;; Copyright (C) 2025-2026 Free Software Foundation, Inc.
 
-;; Author: Przemsyław Kryger <pkryger@gmail.com>
+;; Author: Przemysław Kryger <pkryger@gmail.com>
 ;; Maintainer: Philip Kaludercic <philipk@posteo.net>
 ;; Keywords: package
 
@@ -776,6 +776,7 @@ contains key `:tags' use its value as tests tags."
     `(cl-macrolet ((skip-when (form) `(ert--skip-when ,form))
                    (skip-unless (form) `(ert--skip-unless ,form)))
        (let ((,fn (lambda (,pkg-arg)
+                    (skip-unless (executable-find vc-git-program))
                     ,@skip-forms
                     (package-vc-tests-with-installed ,pkg-arg
                                                      (lambda () ,@body)))))

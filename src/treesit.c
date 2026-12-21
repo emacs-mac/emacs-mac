@@ -421,19 +421,19 @@ init_treesit_functions (void)
    :-)
 
    Parsers in indirect buffers: We make indirect buffers share the
-   parser of their base buffer.  Indirect buffers and their base buffer
-   share the same buffer content but not other buffer attributes.  If
-   they have separate parser lists, changes made in an indirect buffer
-   will only update parsers of that indirect buffer, and not parsers in
-   the base buffer or other indirect buffers, and vice versa.  For that
-   reason, the base buffer and all ot its indirect buffers share a
-   single parser list.  But each parser in this shared parser list still
-   points to their own buffer.  On top of that, treesit-parser-list only
-   return parsers that belongs to the calling buffer.  So ultimately,
-   from the user's POV, each buffer, regardless of indirect or not,
-   appears to have their own parser list.  A discussion can be found in
-   bug#59693.  Note that that discussion led to an earlier design, which
-   is different from the current one.
+   parser list of their base buffer.  Indirect buffers and their base
+   buffer share the same buffer content but not other buffer attributes.
+   If they had separate parser lists, changes made in an indirect
+   buffer would only update parsers of that indirect buffer, and not
+   parsers in the base buffer or other indirect buffers, and vice versa.
+   For that reason, the base buffer and all of its indirect buffers
+   share a single parser list.  But each parser in this shared parser
+   list still points to their own buffer.  On top of that,
+   treesit-parser-list only returns parsers that belong to the calling
+   buffer.  So ultimately, from the user's POV, each buffer, regardless
+   of whether indirect or not, appears to have its own parser list.  A
+   discussion can be found in bug#59693.  Note that the discussion led
+   to an earlier design, which is different from the current one.
 
    Line and column reporting to tree-sitter: technically we had to send
    tree-sitter the line and column position of each edit.  But in
@@ -2348,12 +2348,7 @@ already has a parser for LANGUAGE with TAG, return that parser, but if
 NO-REUSE is non-nil, always create a new parser.
 
 TAG can be any symbol except t, and defaults to nil.  Different
-parsers can have the same tag.
-
-If that buffer is an indirect buffer, its base buffer is used instead.
-That is, indirect buffers use their base buffer's parsers.  Lisp
-programs should widen as necessary should they want to use a parser in
-an indirect buffer.  */)
+parsers can have the same tag.  */)
   (Lisp_Object language, Lisp_Object buffer, Lisp_Object no_reuse,
    Lisp_Object tag)
 {
@@ -2467,9 +2462,7 @@ DEFUN ("treesit-parser-list",
        0, 3, 0,
        doc: /* Return BUFFER's parser list, filtered by LANGUAGE and TAG.
 
-BUFFER defaults to the current buffer.  If that buffer is an indirect
-buffer, its base buffer is used instead.  That is, indirect buffers
-use their base buffer's parsers.
+BUFFER defaults to the current buffer.
 
 If LANGUAGE is non-nil, only return parsers for that language.
 
@@ -2869,7 +2862,7 @@ optimized; for heavy workload, use a temporary buffer instead.  */)
 
   Lisp_Object name_str = build_string (" *treesit-parse-string*");
   Lisp_Object buffer_name = Fgenerate_new_buffer_name (name_str, Qnil);
-  Lisp_Object buffer = Fget_buffer_create (buffer_name, Qnil);
+  Lisp_Object buffer = Fget_buffer_create (buffer_name, Qt);
 
   struct buffer *old_buffer = current_buffer;
   set_buffer_internal (XBUFFER (buffer));
@@ -3771,8 +3764,13 @@ treesit_predicate_match (Lisp_Object args, struct capture_range captures,
   ZV = end_pos;
   ZV_BYTE = end_byte;
 
+  specpdl_ref count = SPECPDL_INDEX ();
+  specbind (Qparse_sexp_lookup_properties, Qnil);
+
   ptrdiff_t val = search_buffer (regexp, start_pos, start_byte,
 				 end_pos, end_byte, 1, true, Qnil, Qnil, false);
+
+  unbind_to (count, Qnil);
 
   BEGV = old_begv;
   BEGV_BYTE = old_begv_byte;
@@ -3988,6 +3986,20 @@ treesit_initialize_query (Lisp_Object query, const TSLanguage *lang,
     }
 }
 
+struct treesit_query_capture_cleanup_data
+{
+  TSQuery *query;
+  TSQueryCursor *cursor;
+};
+
+static void
+treesit_query_capture_cleanup (void *data)
+{
+  struct treesit_query_capture_cleanup_data *cleanup = data;
+  ts_query_delete (cleanup->query);
+  ts_query_cursor_delete (cleanup->cursor);
+}
+
 /* Go over a list from START to END (until the element eq to END),
    replace (capture-name . node) with just node.  */
 static void query_capture_remove_capture_name (Lisp_Object start,
@@ -4082,8 +4094,11 @@ the query.  */)
 				 &signal_symbol, &signal_data))
     xsignal (signal_symbol, signal_data);
 
-  /* WARN: After this point, if NEEDS_TO_FREE_QUERY_AND_CURSOR is true,
-     free TREESIT_QUERY and CURSOR before every signal and return.  */
+  specpdl_ref count = SPECPDL_INDEX ();
+  struct treesit_query_capture_cleanup_data cleanup
+    = { treesit_query, cursor };
+  if (needs_to_free_query_and_cursor)
+    record_unwind_protect_ptr (treesit_query_capture_cleanup, &cleanup);
 
   /* Set query range.  */
   if (!NILP (beg) && !NILP (end))
@@ -4095,7 +4110,8 @@ the query.  */)
       /* In ts_query_cursor_set_byte_range, if end_byte = 0, it's set to
          UINT32_MAX for some reason.  But range (1, 1) shouldn't capture
          anything.  So in this case just return Qnil.  (bug#80798)  */
-      if (beg_byte == visible_beg && end_byte == visible_beg) return Qnil;
+      if (beg_byte == visible_beg && end_byte == visible_beg)
+	return unbind_to (count, Qnil);
 
       /* We never let tree-sitter run on buffers too large, so these
 	 assertion should never hit.  */
@@ -4131,7 +4147,7 @@ the query.  */)
   Lisp_Object predicates_table = make_vector (patterns_count, Qt);
   Lisp_Object predicate_signal_data = Qnil;
 
-  struct buffer *old_buf = current_buffer;
+  record_unwind_current_buffer ();
   set_buffer_internal (buf);
 
   while (ts_query_cursor_next_match (cursor, &match))
@@ -4218,18 +4234,14 @@ the query.  */)
 	}
     }
 
-  /* Final clean up.  */
-  if (needs_to_free_query_and_cursor)
-    {
-      ts_query_delete (treesit_query);
-      ts_query_cursor_delete (cursor);
-    }
-  set_buffer_internal (old_buf);
-
   /* Some capture predicate signaled an error.  */
   if (!NILP (predicate_signal_data))
-    xsignal (Qtreesit_query_error, predicate_signal_data);
+    {
+      predicate_signal_data = unbind_to (count, predicate_signal_data);
+      xsignal (Qtreesit_query_error, predicate_signal_data);
+    }
 
+  result = unbind_to (count, result);
   return Fnreverse (result);
 }
 
@@ -5325,6 +5337,7 @@ syms_of_treesit (void)
   DEFSYM (Qand, "and");
 
   DEFSYM (Qhaskell, "haskell");
+  DEFSYM (Qparse_sexp_lookup_properties, "parse-sexp-lookup-properties");
 
 #ifdef WINDOWSNT
   DEFSYM (Qtree_sitter, "tree-sitter");

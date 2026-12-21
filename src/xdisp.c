@@ -4646,7 +4646,10 @@ compute_display_string_end (ptrdiff_t charpos, struct bidi_string_data *string,
   /* Look forward for the first character where the `display' property
      changes.  */
   if (OVERLAYP (overlay))
-    return OVERLAY_END (overlay);
+    {
+      ptrdiff_t ovendpos = OVERLAY_END (overlay);
+      return clip_to_bounds (BEGV, ovendpos, ZV);
+    }
 
   /* next-char-property-change doesn't support window OBJECTs.  */
   if (WINDOWP (object))
@@ -6142,6 +6145,11 @@ handle_single_display_spec (struct it *it, Lisp_Object spec, Lisp_Object object,
       form = XCAR (spec);
       spec = XCDR (spec);
     }
+
+  /* Unconditionally disable evaluation of forms in 'display' properties
+     if the current buffer requests that.  */
+  if (enable_eval_p && current_buffer->text->disable_display_forms)
+    enable_eval_p = false;
 
   if (!NILP (form) && !EQ (form, Qt) && !enable_eval_p)
     form = Qnil;
@@ -12138,7 +12146,7 @@ screen line that includes TO to the returned height of the text.  */)
 
 DEFUN ("buffer-text-pixel-size", Fbuffer_text_pixel_size, Sbuffer_text_pixel_size, 0, 4, 0,
        doc: /* Return the dimensions of whole text of BUFFER-OR-NAME in WINDOW.
-BUFFER-OR-NAME must specify a live buffer or the name of a live buffer
+BUFFER-OR-NAME must specify a live buffer or the name of a live buffer,
 and defaults to the current buffer.  WINDOW must be a live window and
 defaults to the selected one.  The return value is a cons of the maximum
 pixel-width of any text line and the pixel-height of all the text lines
@@ -12155,13 +12163,21 @@ WINDOW.  */)
    Lisp_Object y_limit)
 {
   struct window *w = decode_live_window (window);
-  struct buffer *b = (NILP (buffer_or_name)
-		      ? current_buffer
-		      : XBUFFER (Fget_buffer (buffer_or_name)));
+  struct buffer *b;
   Lisp_Object buffer, value;
   specpdl_ref count = SPECPDL_INDEX ();
 
-  XSETBUFFER (buffer, b);
+  if (NILP (buffer_or_name))
+    buffer = Fcurrent_buffer ();
+  else
+    {
+      buffer = Fget_buffer (buffer_or_name);
+      if (NILP (buffer))
+	nsberror (buffer_or_name);
+    }
+  b = XBUFFER (buffer);
+  if (!BUFFER_LIVE_P (b))
+    error ("Selecting deleted buffer");
 
   /* The unwind form of with_echo_area_buffer is what we need here to
      make WINDOW temporarily show our buffer.  */
@@ -19534,6 +19550,11 @@ try_scrolling (Lisp_Object window, bool just_this_one_p,
 
 	  if (dy > 0)
 	    scroll_down_p = true;
+	}
+      else if (scroll_margin_y < 0)
+	{
+	  /* A tall row (like tall image?) at window's bottom.  */
+	  scroll_down_p = true;
 	}
     }
 
@@ -34054,15 +34075,17 @@ gui_produce_glyphs (struct it *it)
 	  int leftmost, rightmost, lowest, highest;
 	  int lbearing, rbearing;
 	  int i, width, ascent, descent;
-	  int c;
+	  int c = '\t';	/* See Bug#8512.  */
 	  unsigned char2b;
 	  struct font_metrics *pcm;
 	  ptrdiff_t pos;
 
-	  eassume (0 < glyph_len); /* See Bug#8512.  */
-	  do
-	    c = COMPOSITION_GLYPH (cmp, glyph_len - 1);
-	  while (c == '\t' && 0 < --glyph_len);
+	  if (glyph_len > 0)
+	    {
+	      do
+		c = COMPOSITION_GLYPH (cmp, glyph_len - 1);
+	      while (c == '\t' && 0 < --glyph_len);
+	    }
 
 	  bool right_padded = glyph_len < cmp->glyph_len;
 	  for (i = 0; i < glyph_len; i++)
@@ -34328,6 +34351,9 @@ gui_produce_glyphs (struct it *it)
       if (it->descent < 0)
 	it->descent = 0;
 
+      /* If the composition yields zero glyphs, produce the same effect
+         as an empty 'display' string: hide the buffer positions and
+         show nothing in their stead.  */
       if (it->glyph_row && cmp->glyph_len > 0)
 	append_composite_glyph (it);
     }
@@ -36877,9 +36903,10 @@ note_fringe_highlight (struct frame *f, Lisp_Object window, int x, int y,
     sym = Qright_fringe_help;
 
   /* Translate windows coordinates into a vertical window position.  */
-  int hpos, vpos, area;
+  int hpos = -1, vpos = -1, area;
   struct window *w = XWINDOW (window);
-  if (x_y_to_hpos_vpos (w, x, y, &hpos, &vpos, 0, 0, &area) == NULL)
+  x_y_to_hpos_vpos (w, x, y, &hpos, &vpos, 0, 0, &area);
+  if (vpos == -1)
     return;	/* not all glyph rows between 0 and Y are enabled */
 
   /* Don't access the TEXT_AREA of a row that does not display text,
@@ -39381,7 +39408,11 @@ was pending, but it can make scrolling smoother by avoiding
 unnecessary fontification.
 It is similar to `fast-but-imprecise-scrolling' with similar tradeoffs,
 but with the advantage that it should only affect the behavior when Emacs
-has trouble keeping up with the incoming input rate.  */);
+has trouble keeping up with the incoming input rate.
+Note that input from D-Bus or file notifications are considered input
+for this purpose.
+We only recommend setting this non-nil if Emacs is very slow due to
+fontifications.  */);
   redisplay_skip_fontification_on_input = false;
 
   DEFVAR_BOOL ("redisplay-adhoc-scroll-in-resize-mini-windows",

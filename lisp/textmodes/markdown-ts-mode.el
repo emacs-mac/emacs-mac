@@ -257,10 +257,23 @@
   :group 'editing
   :version "31.1")
 
+(defun markdown-ts--custom-set (symbol value &optional buffer-local)
+  "Set SYMBOL to VALUE, as the `:set' function of display options.
+If BUFFER-LOCAL is non-nil, set it in the current buffer and update the
+display there."
+  (if (not buffer-local)
+      (set-default symbol value)
+    (set-local symbol value)
+    (when (derived-mode-p 'markdown-ts-mode)
+      (pcase symbol
+        ('markdown-ts-hide-markup (markdown-ts--set-hide-markup value))
+        ('markdown-ts-inline-images (markdown-ts--set-inline-images value))))))
+
 (defcustom markdown-ts-hide-markup nil
   "Non-nil means hide Markdown markup delimiters in this buffer."
   :type 'boolean
   :local t
+  :set #'markdown-ts--custom-set
   :safe #'booleanp
   :version "31.1"
   :package-version "1.0")
@@ -293,6 +306,7 @@ use that string instead."
   "Non-nil means display inline images below image links."
   :type 'boolean
   :local t
+  :set #'markdown-ts--custom-set
   :safe #'booleanp
   :version "31.1"
   :package-version "1.0")
@@ -869,7 +883,7 @@ OVERRIDE, START, and END are passed through to
 (defun markdown-ts--fontify-atx-delimiter (node override start end &rest _)
   "Fontify atx_heading delimiter NODE and optionally hide its markup.
 NODE is the tree-sitter node representing the delimiter.
-Leading whitespace between the delimiter and the heading text is hidden
+Spaces and tabs between the delimiter and the heading text are hidden
 along with the delimiter when hiding markup.
 OVERRIDE, START, and END are passed through to
 `treesit-fontify-with-override'."
@@ -880,13 +894,18 @@ OVERRIDE, START, and END are passed through to
     (put-text-property (treesit-node-start node)
                        (save-excursion
                          (goto-char (treesit-node-end node))
-                         (re-search-forward "[^[:blank:]]" (pos-eol) 'no-error)
-                         (if (eq (point) (pos-eol))
-                             (point)
-                           (1- (point))))
+                         (skip-chars-forward " \t" (pos-eol))
+                         (point))
                        'invisible 'markdown-ts--markup)))
 
 (defvar url-mail-command) ; url/url-vars.el
+
+(defun markdown-ts--unbracket-destination (url)
+  "Return URL without CommonMark's optional `<...>' wrapper."
+  ;; Only when both delimiters are there, so `[a](foo>)' is left alone.
+  (if (and (string-prefix-p "<" url) (string-suffix-p ">" url))
+      (substring url 1 -1)
+    url))
 
 (defun markdown-ts--make-link-button (beg end url)
   "Make the region from BEG to END a clickable button for URL.
@@ -902,7 +921,8 @@ list with a single `markdown-ts-link', clobbering an enclosing
 heading face."
   ;; NOTE: URI scheme and host name are case-insensitive per RFC 3986
   ;; and RFC 7230.
-  (let ((case-fold-search nil))
+  (let ((url (markdown-ts--unbracket-destination url))
+        (case-fold-search nil))
     (make-text-button beg end
                       'action (lambda (_button)
                                 (cond
@@ -1717,7 +1737,8 @@ Remote images are controlled by
                ;; with the folded display.
                (not (markdown-ts--outline-invisible-p node-start)))
       (let* ((dest (treesit-search-subtree node "\\`link_destination\\'"))
-             (url (and dest (treesit-node-text dest t)))
+             (url (and dest (markdown-ts--unbracket-destination
+                             (treesit-node-text dest t))))
              (remotep (and url (string-match-p "\\`https?://" url)))
              (displayable
               (when url
@@ -2174,36 +2195,16 @@ a line's leading whitespace resolves to the item on that line,
 not to a preceding item whose node spans the whitespace.
 Inside block quotes, also try from the content position past
 the `>' markers."
-  (when-let* ((pos (save-excursion (back-to-indentation) (point)))
-              (node (treesit-node-at pos 'markdown))
-              (bol (line-beginning-position))
-              (eol (line-end-position)))
-    (or (let ((item (treesit-parent-until
-                     node (lambda (n)
-                            (equal (treesit-node-type n) "list_item")))))
-          ;; Verify the current line is within the item's range.
-          ;; `treesit-node-at' can return a node inside a list_item
-          ;; even when point is on a preceding line.
-          (when (and item
-                     (<= (treesit-node-start item) eol)
-                     (>= (treesit-node-end item) bol))
-            item))
+  (let ((pos (save-excursion (back-to-indentation) (point)))
         ;; When back-to-indentation lands on block quote markers,
         ;; skip past them and try from the content position.
-        (let ((content-pos (save-excursion
-                             (beginning-of-line)
-                             (skip-chars-forward "> \t")
-                             (point))))
-          (when (> content-pos pos)
-            (when-let* ((cnode (treesit-node-at content-pos 'markdown)))
-              (let ((item (treesit-parent-until
-                           cnode
-                           (lambda (n)
-                             (equal (treesit-node-type n) "list_item")))))
-                (when (and item
-                           (<= (treesit-node-start item) eol)
-                           (>= (treesit-node-end item) bol))
-                  item))))))))
+        (content-pos (save-excursion
+                       (beginning-of-line)
+                       (skip-chars-forward "> \t")
+                       (point))))
+    (or (markdown-ts--node-containing pos "\\`list_item\\'")
+        (and (> content-pos pos)
+             (markdown-ts--node-containing content-pos "\\`list_item\\'")))))
 
 (defun markdown-ts--list-marker-width (item)
   "Return the width of ITEM's list marker including trailing space."
@@ -2583,45 +2584,65 @@ the width of the list marker if no paragraph is found."
         (- (treesit-node-end marker)
            (treesit-node-start marker))))))
 
+(defun markdown-ts--list-item-paragraph (item pos)
+  "Return the paragraph of list ITEM at or after POS.
+If no paragraph of ITEM ends after POS, return its last one.  Return nil
+if ITEM has no paragraph."
+  (let ((paras (seq-filter (lambda (node)
+                             (equal (treesit-node-type node) "paragraph"))
+                           (treesit-node-children item))))
+    (or (seq-find (lambda (node) (> (treesit-node-end node) pos)) paras)
+        (car (last paras)))))
+
 (defun markdown-ts--fill-list-item (item justify)
-  "Fill the contents of list ITEM, preserving its indentation.
-Narrows to ITEM's own paragraph content (excluding nested lists)
-and sets `fill-prefix' to align continuation lines with the start
-of the item's text.  JUSTIFY is as in `fill-paragraph'."
-  (let* ((fill-prefix (make-string (markdown-ts--list-item-text-column item)
-                                   ?\s))
-         ;; Find the item's own paragraph (first paragraph child).
-         ;; If the item has nested lists, narrow to just the
-         ;; paragraph so we don't merge nested items.
-         (para (treesit-search-subtree item "\\`paragraph\\'" nil nil 1))
-         (beg (treesit-node-start item))
-         (end (if para
-                  (treesit-node-end para)
-                (treesit-node-end item)))
-         ;; Use default paragraph motion inside the narrowed region
-         ;; so that the inner `fill-paragraph' does not re-enter our
-         ;; custom paragraph-finding logic.
-         (fill-forward-paragraph-function #'forward-paragraph))
-    (save-restriction
-      (narrow-to-region beg end)
-      (fill-paragraph justify))
-    ;; Return non-nil to signal that filling has been handled,
-    ;; as per the contract of `fill-paragraph-function'.
-    t))
+  "Fill the paragraph of list ITEM at or after point.
+Narrows to that paragraph of ITEM, excluding its other paragraphs and
+nested lists, and sets `fill-prefix' to align continuation lines with
+the start of the paragraph's text.  JUSTIFY is as in `fill-paragraph'."
+  (when-let* ((para (markdown-ts--list-item-paragraph item (point))))
+    (let ((fill-prefix (save-excursion
+                         (goto-char (treesit-node-start para))
+                         (skip-chars-forward " \t")
+                         (make-string (current-column) ?\s)))
+          ;; Use default paragraph motion inside the narrowed region
+          ;; so that the inner `fill-paragraph' does not re-enter our
+          ;; custom paragraph-finding logic.
+          (fill-forward-paragraph-function #'forward-paragraph))
+      (save-restriction
+        ;; Start at the beginning of the line, so that columns are
+        ;; counted from the margin even in nested items.
+        (narrow-to-region (save-excursion
+                            (goto-char (treesit-node-start para))
+                            (pos-bol))
+                          (treesit-node-end para))
+        (fill-paragraph justify))))
+  ;; Return non-nil to signal that filling has been handled,
+  ;; as per the contract of `fill-paragraph-function'.
+  t)
+
+(defun markdown-ts--node-containing (pos type)
+  "Return the innermost node matching TYPE that contains POS, or nil.
+TYPE is as in `treesit-parent-until'.  When no leaf node covers POS,
+`treesit-node-at' falls back to one that merely ends at POS, which does
+not contain POS and must not be reported here."
+  (and-let* ((node (treesit-node-at pos 'markdown))
+             (parent (treesit-parent-until node type))
+             ((<= (treesit-node-start parent) pos))
+             ((< pos (treesit-node-end parent))))
+    parent))
 
 (defun markdown-ts--adaptive-fill ()
   "Return the fill prefix for the current line in Markdown.
 When inside a list item, return spaces matching the column where
 the item's text starts."
-  (and-let* ((node (treesit-node-at
+  (and-let* ((item (markdown-ts--node-containing
                     (save-excursion (back-to-indentation) (point))
-                    'markdown))
-             (item (treesit-parent-until node "\\`list_item\\'")))
+                    "\\`list_item\\'")))
     (make-string (markdown-ts--list-item-text-column item) ?\s)))
 
 (defun markdown-ts--fill-forward-paragraph (arg)
   "Move forward by ARG paragraphs, respecting Markdown structure.
-List items are treated as individual paragraphs.  Blocks matched
+Each paragraph of a list item is a paragraph on its own.  Blocks matched
 by `markdown-ts--fill-unfillable-block-query' are skipped: both
 forward and backward motion move to the end of the block, so
 `fill-region' sees a zero-length region and leaves the block
@@ -2640,31 +2661,52 @@ unfilled."
              (block (car (treesit-query-capture
                           (treesit-buffer-root-node 'markdown)
                           markdown-ts--fill-unfillable-block-query
-                          pos (1+ pos))))
+                          pos (min (1+ pos) (point-max)))))
              (indented-pos (save-excursion
                              (goto-char pos)
                              (back-to-indentation)
                              (point)))
-             (node (treesit-node-at indented-pos 'markdown))
-             (item (treesit-parent-until node "\\`list_item\\'")))
+             (item (markdown-ts--node-containing
+                    indented-pos "\\`list_item\\'")))
         ;; When moving forward from whitespace between list items,
         ;; skip to the next non-blank position and check again.
         (when (and (not item) (not block) (> direction 0))
           (let ((next-pos (save-excursion
                             (skip-chars-forward " \t\n")
                             (point))))
-            (setq node (treesit-node-at next-pos 'markdown))
-            (setq item (treesit-parent-until node "\\`list_item\\'"))))
+            (setq item (markdown-ts--node-containing
+                        next-pos "\\`list_item\\'"))))
         (cond
          ;; Inside an unfillable block: skip over it entirely.
          (block
           (goto-char (treesit-node-end (cdr block)))
           (setq moved (1+ moved)))
-         ;; Inside a list item: treat as paragraph boundary.
+         ;; Inside a list item: move over its paragraph at point, so the
+         ;; item's other paragraphs are filled apart.
          (item
-          (if (> direction 0)
-              (goto-char (treesit-node-end item))
-            (goto-char (treesit-node-start item)))
+          (let* ((node (or (markdown-ts--list-item-paragraph
+                            item indented-pos)
+                           item))
+                 (target (if (< direction 0)
+                             (save-excursion
+                               (goto-char (treesit-node-start node))
+                               (pos-bol))
+                           ;; The node can extend over the blank line
+                           ;; separating it from the block that follows
+                           ;; it; stop after its last non-blank line, or
+                           ;; filling deletes that blank line
+                           ;; (bug#81712).
+                           (save-excursion
+                             (goto-char (treesit-node-end node))
+                             (skip-chars-backward
+                              " \t\n" (treesit-node-start node))
+                             (line-beginning-position 2)))))
+            ;; Move to the boundary only when that makes progress;
+            ;; reporting a move we did not make loops `fill-region'
+            ;; forever (bug#81712).
+            (if (if (> direction 0) (> target (point)) (< target (point)))
+                (goto-char target)
+              (forward-paragraph direction)))
           (setq moved (1+ moved)))
          ;; Default: use standard paragraph motion.
          (t
@@ -3247,7 +3289,7 @@ ARGS are captured by `markdown-ts--maybe-run-command-in-code-block'."
             (when (and adj-region-beg adj-region-end)
               (apply #'funcall-interactively command
                      adj-region-beg adj-region-end args)))
-           ((zerop arity)
+           ((eq 0 arity)
             (funcall-interactively command))
            ((eq 1 arity)
             (funcall-interactively command (car args)))
@@ -5136,10 +5178,10 @@ commands in a code-block context."
 These override keys in `markdown-ts-mode-map' to support executing their
 commands in a table context."
   :menu nil
-  "<return>"    #'markdown-ts-table-next-row
+  "RET"         #'markdown-ts-table-next-row
   "S-<return>"  #'markdown-ts-table-previous-row
   "M-RET"       #'markdown-ts-table-insert-row-below
-  "<tab>"       #'markdown-ts-table-next-cell
+  "TAB"         #'markdown-ts-table-next-cell
   "<backtab>"   #'markdown-ts-table-previous-cell
   "M-<up>"      #'markdown-ts-table-move-row-up
   "M-<down>"    #'markdown-ts-table-move-row-down
@@ -5365,21 +5407,27 @@ NOTE: Call this function only when the treesit `markdown' and
   ;; Do not enable `jit-lock-mode' in indirect buffers such as the one
   ;; we use for code block commands.
   (unless (buffer-base-buffer)
-    (jit-lock-register #'markdown-ts--fontify-bare-uri))
+    (jit-lock-register #'markdown-ts--fontify-bare-uri)))
 
-  (unless markdown-ts--set-up-inline
-    ;; Order matters: `markdown-ts--set-hide-markup' calls `font-lock-flush'
-    ;; (only meaningful once `treesit-major-mode-setup' has wired up
-    ;; font-lock), and `markdown-ts-default-folding' calls outline
-    ;; commands that rely on `outline-search-function', which
-    ;; `treesit-major-mode-setup' installs from `treesit-outline-predicate'.
+(defun markdown-ts--apply-settings ()
+  "Apply settings that file-local or directory-local variables may set.
+Called from the mode's `:after-hook', which runs after local variables
+are applied, so their values take effect."
+  (when (and (derived-mode-p 'markdown-ts-mode)
+             (not markdown-ts--set-up-inline))
+    ;; These rely on font-lock and `outline-search-function', which
+    ;; `treesit-major-mode-setup' has already set up.
     (markdown-ts--set-hide-markup markdown-ts-hide-markup)
+    (markdown-ts--set-inline-images markdown-ts-inline-images)
     ;; Respect the user's default outline folding.
     (pcase markdown-ts-default-folding
       ('show-all (ignore))
       ('fold-all (outline-hide-sublevels 1))
       ('fold-headings (outline-show-all)
-                      (outline-hide-region-body (point-min) (point-max))))))
+                      (outline-hide-region-body (point-min) (point-max))))
+    ;; `outline-minor-mode' applied this before local variables were set.
+    (when outline-default-state
+      (outline-apply-default-state))))
 
 (defun markdown-ts-mode-install-parsers (arg)
   "Install `markdown-ts-mode' tree-sitter language parsers.
@@ -5430,6 +5478,7 @@ This is an experimental mode that has a number of unresolved issues,
 therefore Emacs does not yet enable it by default.
 
 See also `markdown-ts--set-up-inline'."
+  :after-hook (markdown-ts--apply-settings)
   (markdown-ts-mode--initialize))
 
 (derived-mode-add-parents 'markdown-ts-mode '(markdown-mode))
@@ -5442,6 +5491,7 @@ See also `markdown-ts--set-up-inline'."
   "Major mode for read-only viewing Markdown using tree-sitter grammar.
 This is an experimental mode that has a number of unresolved issues,
 therefore Emacs does not yet enable it by default."
+  :after-hook (markdown-ts--apply-settings)
   ;; `markdown-ts-mode' is manually added as a parent to avoid invoking
   ;; its initialization before we set override variables.
   (setq-local markdown-ts-menu-bar-show nil)

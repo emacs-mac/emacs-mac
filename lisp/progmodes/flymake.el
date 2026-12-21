@@ -1271,8 +1271,13 @@ with a report function."
             (flymake--state-disabled state) nil
             (flymake--state-reported-p state) nil))
     (condition-case-unless-debug err
-        (apply backend (flymake-make-report-fn backend run-token)
-               args)
+        (if (or (trusted-content-p) (function-get backend 'flymake-always-safe))
+            (apply backend (flymake-make-report-fn backend run-token)
+                   args)
+          (message "Disabling %S in %s (untrusted content)"
+                   backend (buffer-name))
+          (user-error "Disabling %S in %s (untrusted content)"
+                      backend (buffer-name)))
       (error
        (flymake--disable-backend backend err)))))
 
@@ -2092,7 +2097,7 @@ moving."
 (defun flymake--fit-diagnostics-window (window)
   (fit-window-to-buffer window 15 8))
 
-(defun flymake-show-buffer-diagnostics (&optional diagnostic)
+(defun flymake-show-buffer-diagnostics (&optional diagnostic event)
   "Show listing of Flymake diagnostics for current buffer.
 With optional DIAGNOSTIC, find and highlight this diagnostic in the
 listing.
@@ -2102,28 +2107,40 @@ margins and fringes, use the first diagnostic in the corresponding line,
 else look in the click position.  For non-mouse events, look for
 diagnostics at point.
 
-This function doesn't move point"
+This function doesn't move point."
   (interactive
-   (if (mouse-event-p last-command-event)
-       (with-selected-window (posn-window (event-end last-command-event))
-         (with-current-buffer (window-buffer)
-           (let* ((event-point (posn-point (event-end last-command-event)))
-                  (diags
-                   (or
-                    (flymake-diagnostics event-point)
-                    (let (event-lbp event-lep)
-                      (save-excursion
-                        (goto-char event-point)
-                        (setq event-lbp (line-beginning-position)
-                              event-lep (line-end-position)))
-                      (flymake-diagnostics event-lbp event-lep))))
-                  (diag (car diags)))
-             (unless diag
-               (error "No diagnostics here"))
-             (list diag))))
-     (flymake-diagnostics (point))))
+   (let* ((diags
+           (if (mouse-event-p last-command-event)
+               (with-selected-window
+                   (posn-window (event-end last-command-event))
+                 (with-current-buffer (window-buffer)
+                   (let ((event-point (posn-point
+                                       (event-end last-command-event))))
+                     (or (flymake-diagnostics event-point)
+                         (let (event-lbp event-lep event-diags)
+                           (save-excursion
+                             (goto-char event-point)
+                             (setq event-lbp (line-beginning-position)
+                                   event-lep (min (1+ (line-end-position))
+                                                  (point-max))))
+                           (setq event-diags
+                                 (flymake-diagnostics event-lbp
+                                                      event-lep))
+                           (unless event-diags
+                             (error "No diagnostics here"))
+                           event-diags)))))
+             (flymake-diagnostics (point))))
+          (diag (car diags)))
+     (list diag last-input-event)))
+  (when-let* ((_ (mouse-event-p event))
+              (window (posn-window (event-start event)))
+              (_ (windowp window))
+              (_ (not (eq (selected-window) window))))
+    (mouse-select-window event))
   (unless flymake-mode
     (user-error "Flymake mode is not enabled in the current buffer"))
+  (unless (flymake-diagnostics)
+    (user-error "No diagnostics in the current buffer"))
   (let* ((name (flymake--diagnostics-buffer-name))
          (source (current-buffer))
          (target (or (get-buffer name)

@@ -804,7 +804,15 @@ status_message (struct Lisp_Process *p)
 	  c1 = STRING_CHAR (SDATA (string));
 	  c2 = downcase (c1);
 	  if (c1 != c2)
-	    Faset (string, make_fixnum (0), make_fixnum (c2));
+	    {
+	      if (ASCII_CHAR_P (c1) && ASCII_CHAR_P (c2))
+		Faset (string, make_fixnum (0), make_fixnum (c2));
+	      else
+		string = concat2 (Fdowncase (Fsubstring (string,
+							 make_fixnum (0),
+							 make_fixnum (1))),
+				  Fsubstring (string, make_fixnum (1), Qnil));
+	    }
 	}
       AUTO_STRING (suffix, coredump ? " (core dumped)\n" : "\n");
       return concat2 (string, suffix);
@@ -5006,9 +5014,10 @@ server_accept_connection (Lisp_Object server, int channel)
   struct Lisp_Process *p;
   int s;
   union u_sockaddr saddr;
+  DECLARE_POINTER_ALIAS (psaddr, struct sockaddr, &saddr);
   socklen_t len = sizeof saddr;
 
-  s = accept4 (channel, &saddr.sa, &len, SOCK_CLOEXEC);
+  s = accept4 (channel, psaddr, &len, SOCK_CLOEXEC);
 
   if (FD_SETSIZE <= s)
     {
@@ -5135,7 +5144,7 @@ server_accept_connection (Lisp_Object server, int channel)
 		       conv_sockaddr_to_lisp (&saddr.sa, len));
 #ifdef HAVE_GETSOCKNAME
   len = sizeof saddr;
-  if (getsockname (s, &saddr.sa, &len) == 0)
+  if (getsockname (s, psaddr, &len) == 0)
     contact = plist_put (contact, QClocal,
 			 conv_sockaddr_to_lisp (&saddr.sa, len));
 #endif
@@ -8792,8 +8801,9 @@ init_process_emacs (int sockfd)
   if (0 <= sockfd)
     {
       union u_sockaddr sa;
+      DECLARE_POINTER_ALIAS (psa, struct sockaddr, &sa);
       socklen_t salen = sizeof sa;
-      if (getsockname (sockfd, &sa.sa, &salen) == 0)
+      if (getsockname (sockfd, psa, &salen) == 0)
 	sockname = conv_sockaddr_to_lisp (&sa.sa, salen);
     }
 # endif
