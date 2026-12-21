@@ -1187,6 +1187,9 @@ typedef NSInteger NSGlyphProperty;
 
   /* The block called when navigation is complete.  */
   void (^finishNavigationHandler) (WKWebView *, WKNavigation *);
+
+  /* The block called when navigation fails.  */
+  void (^failNavigationHandler) (void);
 #else
   /* View to render the SVG image.  */
   WebView *webView;

@@ -14229,11 +14229,50 @@ static WKWebView *EmacsSVGDocumentLastWebView;
 static WebView *EmacsSVGDocumentLastWebView;
 #endif
 
+/* Seconds to wait for WebKit to load or draw an SVG document.  */
+#define EMACS_SVG_DOCUMENT_TIMEOUT 5
+
+/* Run the run loop until *FINISHED becomes true or the timeout
+   expires.  Return whether *FINISHED became true.  */
+
+static BOOL
+mac_svg_document_wait (BOOL *finished)
+{
+  NSDate *deadline =
+    [NSDate dateWithTimeIntervalSinceNow:EMACS_SVG_DOCUMENT_TIMEOUT];
+
+  while (!*finished && deadline.timeIntervalSinceNow > 0)
+    mac_run_loop_run_once (0.1);
+
+  return *finished;
+}
+
 #ifdef USE_WK_API
 - (void)setFinishNavigationHandler:(void (^) (WKWebView *, WKNavigation *))block
 {
   MRC_RELEASE (finishNavigationHandler);
   finishNavigationHandler = [block copy];
+}
+
+- (void)setFailNavigationHandler:(void (^) (void))block
+{
+  MRC_RELEASE (failNavigationHandler);
+  failNavigationHandler = [block copy];
+}
+
+/* Forget the shared web view, so that the next document gets a fresh
+   one.  */
+
+- (void)discardWebView
+{
+  [webView stopLoading];
+  webView.navigationDelegate = nil;
+  if (webView == EmacsSVGDocumentLastWebView)
+    {
+      MRC_RELEASE (EmacsSVGDocumentLastWebView);
+      EmacsSVGDocumentLastWebView = nil;
+    }
+  webView = nil;
 }
 #else
 - (void)setFinishLoadForFrameHandler:(void (^) (WebView *, WebFrame *))block
@@ -14414,6 +14453,9 @@ static WebView *EmacsSVGDocumentLastWebView;
 	finished = YES;
       }];
   };
+  self.failNavigationHandler = ^{
+    finished = YES;
+  };
   [webView loadData:data MIMEType:@"image/svg+xml"
 	   characterEncodingName:@"UTF-8" baseURL:baseURL];
 #else  /* !USE_WK_API */
@@ -14460,8 +14502,18 @@ static WebView *EmacsSVGDocumentLastWebView;
 
   /* webView.isLoading is not sufficient if we have <image
      xlink:href=... /> */
-  while (!finished)
-    mac_run_loop_run_once (0);
+  BOOL loaded = mac_svg_document_wait (&finished);
+#ifndef USE_WK_API
+  (void) loaded;
+#else
+  self.finishNavigationHandler = nil;
+  self.failNavigationHandler = nil;
+  if (!loaded)
+    {
+      [self discardWebView];
+      jsonString = nil;
+    }
+#endif
 
   int width = -1, height;
 #ifdef USE_WK_API
@@ -14644,10 +14696,11 @@ static WebView *EmacsSVGDocumentLastWebView;
 		}];
 	      MRC_RELEASE (snapshotConfiguration);
 	    }
+	  else
+	    finished = YES;
 	}];
 
-      while (!finished)
-	mac_run_loop_run_once (0);
+      mac_svg_document_wait (&finished);
 
       if (image)
 	{
@@ -14701,6 +14754,34 @@ static WebView *EmacsSVGDocumentLastWebView;
       finishNavigationHandler (view, navigation);
       self.finishNavigationHandler = nil;
     }
+}
+
+- (void)failNavigation
+{
+  self.finishNavigationHandler = nil;
+  if (failNavigationHandler)
+    {
+      failNavigationHandler ();
+      self.failNavigationHandler = nil;
+    }
+}
+
+- (void)webView:(WKWebView *)view didFailNavigation:(WKNavigation *)navigation
+      withError:(NSError *)error
+{
+  [self failNavigation];
+}
+
+- (void)webView:(WKWebView *)view
+didFailProvisionalNavigation:(WKNavigation *)navigation
+      withError:(NSError *)error
+{
+  [self failNavigation];
+}
+
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)view
+{
+  [self failNavigation];
 }
 
 - (void)webView:(WKWebView *)view startURLSchemeTask:(id <WKURLSchemeTask>)urlSchemeTask
