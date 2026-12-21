@@ -13,7 +13,7 @@ AC_DEFUN([gl_FUNC_PIPE2],
   dnl Persuade glibc <unistd.h> to declare pipe2().
   AC_REQUIRE([AC_USE_SYSTEM_EXTENSIONS])
 
-  gl_CHECK_FUNCS_ANDROID([pipe2], [[#include <unistd.h>]])
+  gl_CHECK_FUNCS_ANDROID_MACOS([pipe2], [[#include <unistd.h>]])
   if test $ac_cv_func_pipe2 != yes; then
     HAVE_PIPE2=0
     case "$gl_cv_onwards_func_pipe2" in
