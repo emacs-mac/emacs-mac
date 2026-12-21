@@ -153,22 +153,25 @@ if (( fail == 0 )); then
     echo "All dependencies bundled successfully!"
 fi
 
-# --- Phase 4: ad-hoc sign ---
+# --- Phase 4: sign ---
+# A fixed identity keeps TCC grants (Accessibility, Automation) across
+# rebuilds; ad-hoc signing ties them to a single build.
+SIGN_IDENTITY="${EMACS_SIGN_IDENTITY:--}"
 echo ""
 echo "=== Signing ==="
 # Sign dylibs
 for lib in "$FRAMEWORKS"/*.dylib; do
-    codesign --force --sign - "$lib" 2>/dev/null
+    codesign --force --sign "$SIGN_IDENTITY" "$lib" 2>/dev/null
 done
 # Sign helper executables
-find "$APP/Contents/MacOS/libexec" -type f -perm +111 -exec codesign --force --sign - {} \; 2>/dev/null || true
+find "$APP/Contents/MacOS/libexec" -type f -perm +111 -exec codesign --force --sign "$SIGN_IDENTITY" {} \; 2>/dev/null || true
 # Sign the app bundle (hide libexec to avoid codesign sub-bundle detection bug)
 if [[ -d "$APP/Contents/MacOS/libexec" ]]; then
     mv "$APP/Contents/MacOS/libexec" "$APP/Contents/_libexec_tmp"
-    codesign --force --deep --sign - "$APP"
+    codesign --force --deep --sign "$SIGN_IDENTITY" "$APP"
     mv "$APP/Contents/_libexec_tmp" "$APP/Contents/MacOS/libexec"
 else
-    codesign --force --deep --sign - "$APP"
+    codesign --force --deep --sign "$SIGN_IDENTITY" "$APP"
 fi
 
 echo ""
