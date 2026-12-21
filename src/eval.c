@@ -21,6 +21,7 @@ along with GNU Emacs.  If not, see <https://www.gnu.org/licenses/>.  */
 
 #include <config.h>
 #include <limits.h>
+#include <signal.h>
 #include <stdlib.h>
 #include "lisp.h"
 #include "blockinput.h"
@@ -1403,6 +1404,27 @@ internal_catch (Lisp_Object tag,
     }
 }
 
+#ifdef HAVE_MACGUI
+/* Abort if a nonlocal exit WHAT, naming SYMBOL, starts in the GUI
+   thread.  Handlers and catches belong to the Lisp thread, and
+   jumping to them from the GUI thread leaves the Lisp thread waiting
+   for the GUI thread forever.  Crashing at once instead produces a
+   crash report that names the offending call; the orderly shutdown
+   is skipped, as it runs Lisp that can wait on the GUI thread.  */
+
+static void
+mac_abort_if_gui_thread (const char *what, Lisp_Object symbol)
+{
+  if (mac_gui_thread_p ())
+    {
+      fprintf (stderr, "Emacs: %s `%s' in the GUI thread\n", what,
+	       SYMBOLP (symbol) ? SSDATA (SYMBOL_NAME (symbol)) : "?");
+      signal (SIGABRT, SIG_DFL);
+      abort ();
+    }
+}
+#endif
+
 /* Unwind the specbind, catch, and handler stacks back to CATCH, and
    jump to that CATCH, returning VALUE as the value of that catch.
 
@@ -1425,6 +1447,9 @@ unwind_to_catch (struct handler *catch, enum nonlocal_exit type,
 {
   bool last_time;
 
+#ifdef HAVE_MACGUI
+  mac_abort_if_gui_thread ("nonlocal exit to", catch->tag_or_ch);
+#endif
   eassert (catch->next);
 
   /* Save the value in the tag.  */
@@ -1964,6 +1989,9 @@ signal_or_quit (Lisp_Object error_symbol, Lisp_Object data, bool continuable)
   struct handler *h;
   int skip;
 
+#ifdef HAVE_MACGUI
+  mac_abort_if_gui_thread ("signal", real_error_symbol);
+#endif
   if (gc_in_progress || waiting_for_input)
     emacs_abort ();
 
