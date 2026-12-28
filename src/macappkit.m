@@ -17599,6 +17599,7 @@ mac_select (int nfds, fd_set *rfds, fd_set *wfds, fd_set *efds,
     return r;
 
   block_input ();
+  input_blocked_by_select++;
   turn_on_atimers (false);
   thread_may_switch_p = !NILP (XCDR (Fall_threads ()));
 #if MAC_SELECT_ALLOW_LISP_EVALUATION
@@ -17705,6 +17706,7 @@ mac_select (int nfds, fd_set *rfds, fd_set *wfds, fd_set *efds,
 	r = -1;
     });
   turn_on_atimers (true);
+  input_blocked_by_select--;
   unblock_input ();
 
   if (r < 0 || detect_input_pending ())

@@ -449,6 +449,7 @@ terminate_due_to_signal (int sig, int backtrace_limit)
         {
           fatal_error_in_progress = 1;
 
+          input_blocked_by_select = 0;
           totally_unblock_input ();
           if (sig == SIGTERM || sig == SIGHUP || sig == SIGINT)
 	    {

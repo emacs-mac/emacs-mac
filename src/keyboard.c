@@ -100,6 +100,10 @@ char *dev_tty;	/* set by init_keyboard */
 /* Positive if interrupt input is blocked right now.  */
 volatile int interrupt_input_blocked;
 
+/* Levels of interrupt_input_blocked held by threads waiting for input.  */
+
+int input_blocked_by_select;
+
 /* True means an input interrupt or alarm signal has arrived.
    The maybe_quit function checks this.  */
 volatile bool pending_signals;
@@ -8495,13 +8499,13 @@ unblock_input (void)
   unblock_input_to (interrupt_input_blocked - 1);
 }
 
-/* Undo any number of BLOCK_INPUT calls,
-   and also reinvoke any pending signal.  */
+/* Undo any number of BLOCK_INPUT calls, except those held by threads
+   waiting for input, and also reinvoke any pending signal.  */
 
 void
 totally_unblock_input (void)
 {
-  unblock_input_to (0);
+  unblock_input_to (input_blocked_by_select);
 }
 
 #if defined (USABLE_SIGIO) || defined (USABLE_SIGPOLL)
@@ -13307,6 +13311,7 @@ init_keyboard (void)
   track_mouse = Qnil;
   input_pending = false;
   interrupt_input_blocked = 0;
+  input_blocked_by_select = 0;
   pending_signals = false;
 
   virtual_core_pointer_name = build_string ("Virtual core pointer");

@@ -47,6 +47,12 @@ INLINE_HEADER_BEGIN
 
 extern volatile int interrupt_input_blocked;
 
+/* The part of interrupt_input_blocked held by threads that wait for
+   input.  It does not belong to the Lisp code that runs meanwhile, so
+   a nonlocal exit must neither save nor drop it.  */
+
+extern int input_blocked_by_select;
+
 /* Begin critical section. */
 
 INLINE void
