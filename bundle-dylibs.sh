@@ -143,14 +143,14 @@ for f in "$FRAMEWORKS"/*.dylib "${MACHOS[@]}"; do
     while IFS= read -r ref; do
         [[ -z "$ref" ]] && continue
         refname=$(basename "$ref")
-        # Allow @rpath refs for libs we intentionally skipped
-        if [[ "$ref" == @rpath/* && -n "${SKIP_BUNDLE[$refname]:-}" ]]; then
+        # Allow refs for libs we intentionally skipped
+        if [[ -n "${SKIP_BUNDLE[$refname]:-}" ]]; then
             continue
         fi
         echo "UNFIXED $(basename "$f"): $ref"
         fail=1
     done < <(otool -L "$f" | awk 'NR>1 {print $1}' \
-        | grep -E '/opt/local|@rpath' || true)
+        | grep -vE '^(/usr/lib|/System|@executable_path|@loader_path)' || true)
 done
 if (( fail == 0 )); then
     echo "All dependencies bundled successfully!"
