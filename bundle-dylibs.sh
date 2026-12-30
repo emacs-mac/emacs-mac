@@ -1,7 +1,10 @@
 #!/opt/local/bin/bash
+# Usage: bundle-dylibs.sh [APP]
+# Make APP run on a Mac without the libraries it was built with.
+# Run it on a copy when Emacs is running from APP.
 set -euo pipefail
 
-APP="$HOME/Applications/emacs-mac/Emacs.app"
+APP="${1:-$HOME/Applications/emacs-mac/Emacs.app}"
 FRAMEWORKS="$APP/Contents/Frameworks"
 MACHOS=("$APP/Contents/MacOS/Emacs")
 
