@@ -1758,6 +1758,30 @@ enum { BACKTRACE_LIMIT_MAX = 500 };
 static void *thread_backtrace_buffer[BACKTRACE_LIMIT_MAX + 1];
 static int thread_backtrace_npointers;
 
+#ifdef HAVE_MACGUI
+/* Return true if the caller runs in a GUI thread separate from the Lisp
+   thread.  */
+bool
+mac_on_gui_thread_p (void)
+{
+# ifdef FORWARD_SIGNAL_TO_MAIN_THREAD
+  return pthread_main_np () && !pthread_equal (pthread_self (), main_thread_id);
+# else
+  return false;
+# endif
+}
+
+/* Make the main Lisp thread handle the fatal signal SIG.  */
+void
+forward_fatal_signal_to_main_thread (int sig)
+{
+# ifdef FORWARD_SIGNAL_TO_MAIN_THREAD
+  sigaction (sig, &process_fatal_action, 0);
+  pthread_kill (main_thread_id, sig);
+# endif
+}
+#endif
+
 /* SIG has arrived at the current thread.
    If we are on the main thread, handle the signal SIG with HANDLER.
    Otherwise, this is a fatal error in the handling thread.  */
@@ -1765,6 +1789,11 @@ static void
 deliver_thread_signal (int sig, signal_handler_t handler)
 {
   int old_errno = errno;
+
+#ifdef HAVE_MACGUI
+  if (mac_on_gui_thread_p ())
+    handler (sig);
+#endif
 
 #ifdef FORWARD_SIGNAL_TO_MAIN_THREAD
   if (! pthread_equal (pthread_self (), main_thread_id))
@@ -1936,6 +1965,18 @@ handle_sigsegv (int sig, siginfo_t *siginfo, void *arg)
   sigaction (SIGSEGV, &old_sigsegv_handler, NULL);
   return;
 #endif /* HAVE_ANDROID && ANDROID_STUBIFY */
+
+#ifdef HAVE_MACGUI
+  /* Let a fault in the GUI thread happen again with the default action,
+     so that the system crash report shows the faulting address.  */
+  if (mac_on_gui_thread_p () && siginfo
+      && (siginfo->si_code == SEGV_MAPERR || siginfo->si_code == SEGV_ACCERR))
+    {
+      mac_shut_down_after_gui_failure (sig);
+      signal (sig, SIG_DFL);
+      return;
+    }
+#endif
 
   /* Otherwise we can't do anything with this.  */
   deliver_fatal_thread_signal (sig);

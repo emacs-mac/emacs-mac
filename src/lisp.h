@@ -5139,6 +5139,12 @@ extern bool display_arg;
 extern Lisp_Object decode_env_path (const char *, const char *, bool);
 extern Lisp_Object empty_unibyte_string, empty_multibyte_string;
 extern AVOID terminate_due_to_signal (int, int);
+#ifdef HAVE_MACGUI
+extern bool volatile mac_gui_thread_failed;
+extern bool mac_on_gui_thread_p (void);
+extern void mac_shut_down_after_gui_failure (int);
+extern void forward_fatal_signal_to_main_thread (int);
+#endif
 #ifdef WINDOWSNT
 extern Lisp_Object Vlibrary_cache;
 #endif

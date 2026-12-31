@@ -10504,6 +10504,10 @@ mac_read_socket (struct terminal *terminal, struct input_event *hold_quit)
   static NSTimer *timer;
   NSTimeInterval timeInterval, minimumInterval;
 
+  /* There is no more input after a fatal error in the GUI thread.  */
+  if (mac_gui_thread_failed)
+    return 0;
+
   block_input ();
 
   BEGIN_AUTORELEASE_POOL;

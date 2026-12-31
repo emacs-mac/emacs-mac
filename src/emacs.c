@@ -435,14 +435,50 @@ using_utf8 (void)
 }
 
 
+#ifdef HAVE_MACGUI
+/* True after a fatal error in the GUI thread.  Nothing may wait for the
+   GUI thread from then on.  */
+bool volatile mac_gui_thread_failed;
+
+/* True when the shutdown after a GUI thread failure is complete.  */
+static bool volatile mac_gui_failure_shutdown_done;
+
+/* Have the Lisp thread auto-save and shut down because of the fatal
+   signal SIG in the GUI thread.  Return when that is complete, or after
+   a few seconds if it gets stuck.  */
+void
+mac_shut_down_after_gui_failure (int sig)
+{
+  if (mac_gui_thread_failed)
+    return;
+  mac_gui_thread_failed = true;
+  forward_fatal_signal_to_main_thread (sig);
+
+  struct timespec const interval = { .tv_nsec = 50 * 1000 * 1000 };
+  for (int i = 0; i < 100 && !mac_gui_failure_shutdown_done; i++)
+    nanosleep (&interval, NULL);
+}
+#endif
+
 /* Report a fatal error due to signal SIG, output a backtrace of at
    most BACKTRACE_LIMIT lines, and exit.  */
 AVOID
 terminate_due_to_signal (int sig, int backtrace_limit)
 {
+  bool orderly = attempt_orderly_shutdown_on_fatal_signal;
+
+#ifdef HAVE_MACGUI
+  bool on_gui_thread = mac_on_gui_thread_p ();
+  if (on_gui_thread)
+    {
+      mac_shut_down_after_gui_failure (sig);
+      orderly = false;
+    }
+#endif
+
   signal (sig, SIG_DFL);
 
-  if (attempt_orderly_shutdown_on_fatal_signal)
+  if (orderly)
     {
       /* If fatal error occurs in code below, avoid infinite recursion.  */
       if (! fatal_error_in_progress)
@@ -465,6 +501,16 @@ terminate_due_to_signal (int sig, int backtrace_limit)
           emacs_backtrace (backtrace_limit);
         }
     }
+
+#ifdef HAVE_MACGUI
+  if (mac_gui_thread_failed && !on_gui_thread)
+    {
+      /* Leave the final exit to the GUI thread, where the error is.  */
+      mac_gui_failure_shutdown_done = true;
+      while (true)
+	pause ();
+    }
+#endif
 
   /* Signal the same code; this time it will really be fatal.
      Since we're in a signal handler, the signal is blocked, so we
