@@ -8129,6 +8129,20 @@ delete_all_child_windows (Lisp_Object window)
 
   w = XWINDOW (window);
 
+  /* The mouse highlight is not a GC root, so it must not keep referring
+     to a deleted window.  */
+  if (!FRAME_INITIAL_P (XFRAME (w->frame)))
+    {
+      Mouse_HLInfo *hlinfo = MOUSE_HL_INFO (XFRAME (w->frame));
+
+      if (EQ (hlinfo->mouse_face_window, window))
+	{
+	  block_input ();
+	  reset_mouse_highlight (hlinfo);
+	  unblock_input ();
+	}
+    }
+
   if (!NILP (w->next))
     /* Delete WINDOW's siblings (we traverse postorderly).  */
     delete_all_child_windows (w->next);

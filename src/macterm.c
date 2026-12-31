@@ -4411,7 +4411,9 @@ mac_free_frame_resources (struct frame *f)
     dpyinfo->mac_focus_event_frame = 0;
   if (f == dpyinfo->highlight_frame)
     dpyinfo->highlight_frame = 0;
-  if (f == hlinfo->mouse_face_mouse_frame)
+  if (f == hlinfo->mouse_face_mouse_frame
+      || (WINDOWP (hlinfo->mouse_face_window)
+	  && XFRAME (XWINDOW (hlinfo->mouse_face_window)->frame) == f))
     reset_mouse_highlight (hlinfo);
 
   if (FRAME_MAC_WINDOW (f))
