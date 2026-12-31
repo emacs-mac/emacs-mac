@@ -11906,8 +11906,20 @@ mac_fill_menubar (widget_value *first_wv, bool deep_p)
 
 	  if (windowMenu)
 	    {
+              /* Registering an empty Window menu throws an exception on
+                 macOS 10.13.  */
+              NSMenuItem *placeholder = nil;
+              if (windowMenu.numberOfItems == 0)
+                {
+                  /* Not a separator: AppKit drops trailing ones.  */
+                  placeholder = [windowMenu addItemWithTitle:@"Emacs"
+                                                      action:nil
+                                               keyEquivalent:@""];
+                }
               [NSApp setWindowsMenu:nil];
               [NSApp setWindowsMenu:windowMenu];
+              if (placeholder && placeholder.menu == windowMenu)
+                [windowMenu removeItem:placeholder];
 	      [windowMenu update]; /* Ensure tiling keys are set */
 	    }
 	  if (helpMenu)
