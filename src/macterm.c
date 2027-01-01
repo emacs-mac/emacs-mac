@@ -5992,7 +5992,7 @@ default line thickness is used. Otherwise, a floating point number
 should be specified, where 1.0 is the default, with smaller values
 thinner, and larger values thicker. */);
   Vmac_underwave_thickness = Qnil;
-  
+
   DEFVAR_BOOL ("mac-redisplay-dont-reset-vscroll", mac_redisplay_dont_reset_vscroll,
 	       doc: /* Non-nil means update doesn't reset vscroll.  */);
   mac_redisplay_dont_reset_vscroll = false;

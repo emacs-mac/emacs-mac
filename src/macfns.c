@@ -40,6 +40,10 @@ along with GNU Emacs Mac port.  If not, see <https://www.gnu.org/licenses/>.  */
 #include <sys/types.h>
 #include <sys/stat.h>
 
+#ifdef GLYPH_DEBUG
+static int dpyinfo_refcount;
+#endif
+
 static struct mac_display_info *mac_display_info_for_name (Lisp_Object);
 
 /* Let the user specify an display with a Lisp object.
@@ -1208,6 +1212,20 @@ mac_set_override_redirect (struct frame *f, Lisp_Object new_value, Lisp_Object o
       unblock_input ();
 
       FRAME_OVERRIDE_REDIRECT (f) = !NILP (new_value);
+    }
+}
+
+static void
+mac_set_transparent_titlebar (struct frame *f, Lisp_Object new_value, Lisp_Object old_value)
+{
+  if (!EQ (new_value, old_value))
+    {
+      bool transparent = NILP (new_value) ? false : true;
+      FRAME_MAC_TRANSPARENT_TITLEBAR (f) = transparent;
+
+      block_input ();
+      mac_set_frame_window_transparent_titlebar (f, transparent);
+      unblock_input ();
     }
 }
 
@@ -2518,6 +2536,9 @@ DEFUN ("x-create-frame", Fx_create_frame, Sx_create_frame,
                          "alpha", "Alpha", RES_TYPE_NUMBER);
   gui_default_parameter (f, parms, Qalpha_background, Qnil,
                          "alphaBackground", "AlphaBackground", RES_TYPE_NUMBER);
+  gui_default_parameter (f, parms, Qborders_respect_alpha_background, Qnil,
+                         "bordersRespectAlphaBackground",
+                         "BordersRespectAlphaBackground", RES_TYPE_NUMBER);
 
   mac_default_scroll_bar_color_parameter (f, parms, Qscroll_bar_foreground,
 					  "scrollBarForeground",
@@ -2525,6 +2546,12 @@ DEFUN ("x-create-frame", Fx_create_frame, Sx_create_frame,
   mac_default_scroll_bar_color_parameter (f, parms, Qscroll_bar_background,
 					  "scrollBarBackground",
 					  "ScrollBarBackground", false);
+
+  tem = gui_display_get_arg (dpyinfo, parms, Qmac_transparent_titlebar,
+			     NULL, NULL, RES_TYPE_BOOLEAN);
+  FRAME_MAC_TRANSPARENT_TITLEBAR (f) = !NILP (tem) && !EQ (tem, Qunbound);
+  store_frame_param (f, Qmac_transparent_titlebar,
+		     FRAME_MAC_TRANSPARENT_TITLEBAR (f) ? Qt : Qnil);
 
   /* Init faces before gui_default_parameter is called for the
      scroll-bar-width parameter because otherwise we end up in
@@ -5236,8 +5263,15 @@ frame_parm_handler mac_frame_parm_handlers[] =
   mac_set_override_redirect,
   gui_set_no_special_glyphs,
   gui_set_alpha_background,
+  gui_set_borders_respect_alpha_background,
   NULL, /* mac_set_use_frame_synchronization */
-  NULL, /* mac_set_shaded */
+  /* Skipping the following parameters from frame_parms that are not
+     compiled when HAVE_MACGUI is defined:
+     shaded
+     ns-appearance
+     ns-transparent-titlebar
+   */
+  mac_set_transparent_titlebar,
 };
 
 void

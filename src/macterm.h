@@ -339,6 +339,9 @@ struct mac_output
 #define FRAME_MAC_DOUBLE_BUFFERED_P(f) \
   ((f)->output_data.mac->double_buffered_p)
 
+#define FRAME_MAC_TRANSPARENT_TITLEBAR(f) \
+  ((f)->mac_transparent_titlebar)
+
 /* This gives the mac_display_info structure for the display F is on.  */
 #define FRAME_DISPLAY_INFO(f) ((void) (f), (&one_mac_display_info))
 
@@ -563,9 +566,9 @@ extern struct mac_operating_system_version
 extern Lisp_Object mac_four_char_code_to_string (FourCharCode);
 extern bool mac_string_to_four_char_code (Lisp_Object, FourCharCode *);
 extern void mac_foreach_window (struct frame *,
-				bool (CF_NOESCAPE ^) (struct window *));
+				bool (^) (struct window *));
 extern void mac_map_keymap (Lisp_Object, bool,
-			    void (CF_NOESCAPE ^) (Lisp_Object, Lisp_Object));
+			    void (^) (Lisp_Object, Lisp_Object));
 extern Lisp_Object mac_aedesc_to_lisp (const AEDesc *);
 extern OSErr mac_ae_put_lisp (AEDescList *, UInt32, Lisp_Object);
 extern OSErr create_apple_event_from_lisp (Lisp_Object, AppleEvent *);
@@ -621,6 +624,7 @@ extern OSStatus install_application_handler (void);
 extern Lisp_Object mac_application_state (void);
 extern void mac_set_frame_window_title (struct frame *, CFStringRef);
 extern void mac_set_frame_window_modified (struct frame *, bool);
+extern void mac_set_frame_window_transparent_titlebar (struct frame *, bool);
 extern void mac_set_frame_window_proxy (struct frame *, CFURLRef);
 extern bool mac_is_frame_window_visible (struct frame *);
 extern bool mac_is_frame_window_collapsed (struct frame *);

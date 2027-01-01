@@ -413,7 +413,7 @@ Leaving \"Default\" unchecked is equivalent with specifying a default of
 					    (const :tag "only shift-selection or mouse-drag" only)
 					    (const :tag "off" nil))
 				    "24.1")
-	     ;; mac.c
+             ;; mac.c
 	     (mac-system-move-file-to-trash-use-finder mac boolean "23.4")
 	     ;; macselect.c
 	     (mac-dnd-known-types mac (repeat string) "25.2")
