@@ -505,10 +505,13 @@ terminate_due_to_signal (int sig, int backtrace_limit)
 #ifdef HAVE_MACGUI
   if (mac_gui_thread_failed && !on_gui_thread)
     {
-      /* Leave the final exit to the GUI thread, where the error is.  */
+      /* Leave the final exit to the GUI thread, where the error is.  Exit
+	 here if it goes on running: a signal sent by another process looks
+	 like a fault, but does not happen again.  */
       mac_gui_failure_shutdown_done = true;
-      while (true)
-	pause ();
+      struct timespec const interval = { .tv_nsec = 100 * 1000 * 1000 };
+      for (int i = 0; i < 20; i++)
+	nanosleep (&interval, NULL);
     }
 #endif
 
