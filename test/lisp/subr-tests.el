@@ -1,6 +1,6 @@
 ;;; subr-tests.el --- Tests for subr.el  -*- lexical-binding:t -*-
 
-;; Copyright (C) 2015-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2015-2027 Free Software Foundation, Inc.
 
 ;; Author: Oleh Krehel <ohwoeowho@gmail.com>,
 ;;         Nicolas Petton <nicolas@petton.fr>
@@ -1275,8 +1275,10 @@ final or penultimate step during initialization."))
   (should (equal (kbd "C-x ( C-d C-x )") "\^D"))
   (should (equal (kbd "C-x ( C-x )") "")))
 
-(defvar subr-test--global)
 (ert-deftest test-local-set-state ()
+  (defvar subr-test--global)
+  (defvar subr-test--local)
+  (defvar subr-test--unexist)
   (setq subr-test--global 1)
   (with-temp-buffer
     (setq-local subr-test--local 2)
@@ -1772,6 +1774,54 @@ The argument names are important."
     (should (equal (multiple-command-partition-arguments "cmd"
                                                          '("foo" "bar" "bazzzzzz"))
                    '(("foo" "bar") ("bazzzzzz"))))))
+
+(ert-deftest subr-test-combine-change-calls-error ()
+  "Test detection of unexpected changes in `combine-change-calls'."
+  (with-temp-buffer
+    (insert "a\nb\nc\n")
+    (combine-change-calls 3 5
+      (goto-char (point-min))
+      (search-forward "b")
+      (replace-match "bbb"))
+    (should-error
+     (combine-change-calls 3 7
+      (goto-char (point-min))
+      (search-forward "a")
+      (replace-match "aaa")))
+    (should-error
+     (combine-change-calls 5 9
+      (goto-char (point-min))
+      (search-forward "c")
+      (replace-match "ccc")))))
+
+(ert-deftest with-delayed-message ()
+  ;; `current-message' doesn't work in batch mode :-(
+  (skip-when noninteractive)
+  (pcase-dolist (`(,temp ,sleep ,before ,want-in-body ,want-after)
+                 '((nil 0.1 nil nil nil)
+                   (nil 0.1 "Before" "Before" "Before")
+                   (nil 3 nil "Delayed" "Delayed")
+                   (nil 3 "Before" "Delayed" "Delayed")
+                   (t 0.1 nil nil nil)
+                   (t 0.1 "Before" "Before" "Before")
+                   (t 3 nil "Delayed" nil)
+                   (t 3 "Before" "Delayed" "Before")))
+    (ert-info ((symbol-name temp) :prefix "Temporary: ")
+      (ert-info ((number-to-string sleep) :prefix "Sleep for: ")
+        (ert-info ((prin1-to-string before) :prefix "Before: ")
+          (message "Never used")
+          (with-delayed-message (2 "Delayed" temp)
+            (garbage-collect)
+            (message before)
+            (garbage-collect)
+            (should (equal (current-message) before))
+            (garbage-collect)
+            (sleep-for sleep)
+            (garbage-collect)
+            (should (equal (current-message) want-in-body))
+            (garbage-collect))
+          (garbage-collect)
+          (should (equal (current-message) want-after)))))))
 
 (provide 'subr-tests)
 ;;; subr-tests.el ends here

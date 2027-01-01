@@ -1,6 +1,6 @@
 ;;; appt.el --- appointment notification functions  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1989-1990, 1994, 1998, 2001-2026 Free Software
+;; Copyright (C) 1989-1990, 1994, 1998, 2001-2027 Free Software
 ;; Foundation, Inc.
 
 ;; Author: Neil Mager <neilm@juliet.ll.mit.edu>
@@ -429,7 +429,7 @@ separate appointment."
     (when (minibufferp)
       (other-window 1)
       (and (minibufferp) (display-multi-frame-p) (other-frame 1)))
-    (if (cdr (assq 'unsplittable (frame-parameters)))
+    (if (frame-parameter nil 'unsplittable)
         ;; In an unsplittable frame, use something somewhere else.
 	(progn
 	  (set-buffer appt-disp-buf)

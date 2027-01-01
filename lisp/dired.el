@@ -1,6 +1,6 @@
 ;;; dired.el --- directory-browsing commands -*- lexical-binding: t -*-
 
-;; Copyright (C) 1985-1986, 1992-1997, 2000-2026 Free Software
+;; Copyright (C) 1985-1986, 1992-1997, 2000-2027 Free Software
 ;; Foundation, Inc.
 
 ;; Author: Sebastian Kremer <sk@thp.uni-koeln.de>
@@ -926,6 +926,7 @@ of the region if `dired-mark-region' is non-nil.  Otherwise, operate
 on the whole buffer.
 
 Return value is the number of files marked, or nil if none were marked."
+  (declare (debug t))
   `(let ((msg ,msg)
          (inhibit-read-only t) count
          (use-region-p (dired-mark--region-use-p))
@@ -1499,7 +1500,9 @@ The return value is the target column for the file names."
     ;; and `ls' can take the `b' switch.  We do this here in order to
     ;; get the warning not only when interactively invoking `dired' on a
     ;; directory, but also e.g. when passing the directory name as a
-    ;; command line argument when starting Emacs from the shell.
+    ;; command line argument when starting Emacs from the shell (but
+    ;; inserting subdirs does not call `dired-internal-noselect' so we
+    ;; also have to run this test in `dired-insert-subdir').
     (unless (or dired-auto-toggle-b-switch
                 (dired-switches-escape-p dired-listing-switches)
                 (dired-switches-escape-p dired-actual-switches))
@@ -4075,11 +4078,18 @@ Considers buffers closer to the car of `buffer-list' to be more recent."
        (not (memq buffer1 (memq buffer2 (buffer-list))))))
 
 (defun dired--filename-with-newline-p ()
-  "Check whether a file name in this directory has a newline.
-Return non-nil if at least one file name in this directory contains a
-newline character (regardless of whether Dired displays the character as
-a literal newline or as \"\\n\")."
-  (directory-files default-directory nil "\n"))
+  "Check whether a file name in this Dired buffer has a newline.
+Return non-nil if at least one file name in this Dired buffer (including
+any Dired subdirectories in the buffer) contains a newline character
+(regardless of whether Dired displays the character as a literal newline
+or as \"\\n\")."
+  (if (length> dired-subdir-alist 1)
+      (let (res)
+        (catch 'found
+          (dolist (subdir dired-subdir-alist res)
+            (setq res (directory-files (car subdir) nil "\n"))
+            (and res (throw 'found res)))))
+    (directory-files default-directory nil "\n")))
 
 (defun dired--remove-b-switch ()
   "Remove all variants of the `b' switch from `dired-actual-switches'.
@@ -4529,8 +4539,7 @@ argument or confirmation)."
                  (dired-format-columns-of-files
                   (if (eq (car files) t) (cdr files) files))
                  (remove-text-properties (point-min) (point-max)
-                                         '(mouse-face nil help-echo nil))
-                 (setq tab-line-exclude nil))))
+                                         '(mouse-face nil help-echo nil)))))
        #'(lambda (window _value)
 	   (with-selected-window window
 	     (unwind-protect
@@ -4628,6 +4637,7 @@ no ARGth marked file is found before this line."
       (while (and (< (point) end) (dired-between-files))
 	(forward-line 1))
       (if (and (not (looking-at-p dired-re-dot))
+               (not (dired--hidden-p))
 	       (dired-get-filename nil t))
 	  (progn
 	    (delete-char 1)
@@ -4672,6 +4682,7 @@ this subdir."
        (prefix-numeric-value arg)
        (lambda ()
          (when (or (not (looking-at-p dired-re-dot))
+                   (not (dired--hidden-p))
                    ;; Don't skip symlinks to ".", "..", etc.
                    (save-excursion
                      (re-search-forward
@@ -5509,10 +5520,12 @@ when it decides whether to split the window horizontally or vertically."
 	      (read-file-name "Jump to Dired file: "))))
   (dired-jump t file-name))
 
-(defvar-keymap dired-jump-map
+(define-obsolete-variable-alias
+  'dired-jump-map
+  'dired-jump-repeat-map "32.1")
+(defvar-keymap dired-jump-repeat-map
   :doc "Keymap to repeat `dired-jump'.  Used in `repeat-mode'."
   :repeat t
-  "j"   #'dired-jump
   "C-j" #'dired-jump)
 
 

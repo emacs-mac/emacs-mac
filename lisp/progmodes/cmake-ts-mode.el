@@ -1,6 +1,6 @@
 ;;; cmake-ts-mode.el --- tree-sitter support for CMake  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2022-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2022-2027 Free Software Foundation, Inc.
 
 ;; Author     : Randy Taylor <dev@rjt.dev>
 ;; Maintainer : Randy Taylor <dev@rjt.dev>
@@ -77,13 +77,13 @@
      ((parent-is "if_condition") parent-bol cmake-ts-indent-offset)
      ((parent-is "normal_command") parent-bol cmake-ts-indent-offset)
      ;; Release v0.4.0 wraps arguments in an argument_list node.
-     ,@(ignore-errors
-         (treesit-query-capture 'cmake '((argument_list) @capture))
-         `(((parent-is "argument_list") grand-parent cmake-ts-indent-offset)))
+     ,@(and
+        (treesit-query-valid-p 'cmake '((argument_list) @capture))
+        `(((parent-is "argument_list") grand-parent cmake-ts-indent-offset)))
      ;; Release v0.3.0 wraps the body of commands into a body node.
-     ,@(ignore-errors
-         (treesit-query-capture 'cmake '((body) @capture))
-         `(((parent-is "body") grand-parent cmake-ts-indent-offset))))))
+     ,@(and
+        (treesit-query-valid-p 'cmake '((body) @capture))
+        `(((parent-is "body") grand-parent cmake-ts-indent-offset))))))
 
 (defvar cmake-ts-mode--constants
   '("ON" "TRUE" "YES" "Y" "OFF" "FALSE" "NO" "N" "IGNORE" "NOTFOUND")
@@ -109,38 +109,37 @@
 (defun cmake-ts-mode--font-lock-compatibility-fe9b5e0 ()
   "Font lock helper, to handle different releases of tree-sitter-cmake.
 Check if a node type is available, then return the right font lock rules."
-  ;; handle commit fe9b5e0
-  (condition-case nil
-      (progn (treesit-query-capture 'cmake '((argument_list) @capture))
-             `(((foreach_command
-                 ((argument_list) @font-lock-constant-face
-                  (:match ,(rx-to-string
-                            `(seq bol
-                                  (or ,@cmake-ts-mode--foreach-options)
-                                  eol))
-                          @font-lock-constant-face))))
-               ((if_command
-                 ((argument_list) @font-lock-constant-face
-                  (:match ,(rx-to-string
-                            `(seq bol
-                                  (or ,@cmake-ts-mode--if-conditions)
-                                  eol))
-                          @font-lock-constant-face))))))
-    (error
-     `(((foreach_command
-         ((argument) @font-lock-constant-face
-          (:match ,(rx-to-string
-                    `(seq bol
-                          (or ,@cmake-ts-mode--foreach-options)
-                          eol))
-                  @font-lock-constant-face))))
-       ((if_command
-         ((argument) @font-lock-constant-face
-          (:match ,(rx-to-string
-                    `(seq bol
-                          (or ,@cmake-ts-mode--if-conditions)
-                          eol))
-                  @font-lock-constant-face))))))))
+  ;; Handle commit fe9b5e0.
+  (if (treesit-query-valid-p 'cmake '((argument_list) @capture))
+      `(((foreach_command
+          ((argument_list) @font-lock-constant-face
+           (:match ,(rx-to-string
+                     `(seq bol
+                           (or ,@cmake-ts-mode--foreach-options)
+                           eol))
+                   @font-lock-constant-face))))
+        ((if_command
+          ((argument_list) @font-lock-constant-face
+           (:match ,(rx-to-string
+                     `(seq bol
+                           (or ,@cmake-ts-mode--if-conditions)
+                           eol))
+                   @font-lock-constant-face)))))
+    ;; Handle older grammar.
+    `(((foreach_command
+        ((argument) @font-lock-constant-face
+         (:match ,(rx-to-string
+                   `(seq bol
+                         (or ,@cmake-ts-mode--foreach-options)
+                         eol))
+                 @font-lock-constant-face))))
+      ((if_command
+        ((argument) @font-lock-constant-face
+         (:match ,(rx-to-string
+                   `(seq bol
+                         (or ,@cmake-ts-mode--if-conditions)
+                         eol))
+                 @font-lock-constant-face)))))))
 
 (defun cmake-ts-mode--font-lock-settings ()
   "Return tree-sitter font-lock settings for `cmake-ts-mode'."
@@ -229,6 +228,7 @@ Return nil if there is no name or if NODE is not a defun node."
     (setq-local comment-start "# ")
     (setq-local comment-end "")
     (setq-local comment-start-skip (rx "#" (* (syntax whitespace))))
+    (setq-local comment-start-line-regexp comment-start-skip)
 
     ;; Defuns.
     (setq-local treesit-defun-type-regexp (rx (or "function" "macro")

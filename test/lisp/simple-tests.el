@@ -1,6 +1,6 @@
 ;;; simple-tests.el --- Tests for simple.el           -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2015-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2015-2027 Free Software Foundation, Inc.
 
 ;; Author: Artur Malabarba <bruce.connor.am@gmail.com>
 
@@ -512,7 +512,7 @@ See bug#35036."
       (insert x)
       (undo-boundary))
     (should (equal (buffer-string) "abcde"))
-    (simple-tests--exec '(undo undo))
+    (simple-tests--exec '(ignore undo undo))
     (should (equal (buffer-string) "abc"))
     (simple-tests--exec '(backward-char undo))
     (should (equal (buffer-string) "abcd"))

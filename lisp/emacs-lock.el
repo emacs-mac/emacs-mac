@@ -1,6 +1,6 @@
 ;;; emacs-lock.el --- protect buffers against killing or exiting -*- lexical-binding: t -*-
 
-;; Copyright (C) 2011-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2011-2027 Free Software Foundation, Inc.
 
 ;; Author: Juanma Barranquero <lekktu@gmail.com>
 ;; Inspired by emacs-lock.el by Tom Wurgler <twurgler@goodyear.com>
@@ -146,7 +146,7 @@ Used from `kill-emacs-hook' (which see)."
   (let ((locked (emacs-lock--exit-locked-buffer)))
     (when locked
       (run-hook-with-args 'emacs-lock-locked-buffer-functions locked)
-      (error "Emacs cannot exit because buffer %S is locked"
+      (user-error "Emacs cannot exit because buffer %S is locked"
              (buffer-name locked)))))
 
 (defun emacs-lock--kill-emacs-query-functions ()

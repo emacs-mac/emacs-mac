@@ -1,6 +1,6 @@
 ;;; gdb-mi.el --- User Interface for running GDB  -*- lexical-binding: t -*-
 
-;; Copyright (C) 2007-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2007-2027 Free Software Foundation, Inc.
 
 ;; Author: Nick Roberts <nickrob@gnu.org>
 ;; Maintainer: emacs-devel@gnu.org
@@ -391,17 +391,33 @@ were not yet received."
   (dolist (handler gdb-handler-list)
     (setf (gdb-handler-pending-trigger handler) nil)))
 
-(defun gdb-wait-for-pending (func)
+(defun gdb-wait-for-pending (func &optional same-proc)
   "Wait for all pending GDB commands to finish and call FUNC.
-
-This function checks every 0.5 seconds if there are any pending
-triggers in `gdb-handler-list'."
-  (run-with-timer
-   0.5 nil
-   (lambda ()
-     (if (cl-some #'gdb-handler-pending-trigger gdb-handler-list)
-	 (gdb-wait-for-pending func)
-       (funcall func)))))
+If optional argument SAME-PROC is non-nil, and there is a live gdb
+process, cancel calling FUNC unless that process is still running.
+This function checks every 0.5 seconds if there are any pending triggers
+in `gdb-handler-list' or a gdb process in the middle of exiting."
+  (letrec
+      ((buf-proc (and same-proc (get-buffer-process gud-comint-buffer)))
+       (want-proc (and same-proc (process-live-p buf-proc) buf-proc))
+       (timer
+        (lambda ()
+          (let ((cur-proc (get-buffer-process gud-comint-buffer)))
+            (cond
+             ((and want-proc (not (eq cur-proc want-proc))))
+             ((and cur-proc
+                   (or
+                    ;; Process dead but `gud-sentinel' hasn't
+                    ;; disassociated the process from its buffer yet.
+                    (not (process-live-p cur-proc))
+                    ;; The process is live with pending triggers.
+                    (any #'gdb-handler-pending-trigger gdb-handler-list)))
+              (run-with-timer 0.5 nil timer))
+             (t
+              ;; The process is gone, never was, or is live and there
+              ;; are no pending triggers.
+              (funcall func)))))))
+    (run-with-timer 0.5 nil timer)))
 
 (defun gdb-start-wait-for-pending (var func)
   "Start waiting for pending GDB commands with VAR and FUNC.
@@ -2692,9 +2708,9 @@ Sets `gdb-thread-number' to new id."
     ;; gdb-thread-selected handler) gets cut off by our beloved
     ;; pending triggers.
     ;; Solution is `gdb-wait-for-pending': it guarantees that its
-    ;; argument will get called when `gdb-handler-list' if free of
+    ;; argument will get called when `gdb-handler-list' is free of
     ;; pending triggers.
-    (gdb-wait-for-pending #'gdb-update)))
+    (gdb-wait-for-pending #'gdb-update 'same-proc)))
 
 (defun gdb-running (_token output-field)
   (let* ((thread-id
@@ -3515,10 +3531,10 @@ corresponding to the mode line clicked."
  'gdb-invalidate-threads)
 
 (defvar gdb-threads-font-lock-keywords
-  '(("in \\([^ ]+\\)"  (1 font-lock-function-name-face))
-    (" \\(stopped\\)"  (1 font-lock-warning-face))
-    (" \\(running\\)"  (1 font-lock-string-face))
-    ("\\(\\(\\sw\\|[_.]\\)+\\)="  (1 font-lock-variable-name-face)))
+  '(("in \\([^ ]+\\)"  (1 'font-lock-function-name-face))
+    (" \\(stopped\\)"  (1 'font-lock-warning-face))
+    (" \\(running\\)"  (1 'font-lock-string-face))
+    ("\\(\\(\\sw\\|[_.]\\)+\\)="  (1 'font-lock-variable-name-face)))
   "Font lock keywords used in `gdb-threads-mode'.")
 
 (defvar gdb-threads-mode-map
@@ -4050,7 +4066,7 @@ DOC is an optional documentation string."
 (defvar gdb-memory-font-lock-keywords
   '(;; <__function.name+n>
     ("<\\(\\(\\sw\\|[_.]\\)+\\)\\(\\+[0-9]+\\)?>"
-     (1 font-lock-function-name-face)))
+     (1 'font-lock-function-name-face)))
   "Font lock keywords used in `gdb-memory-mode'.")
 
 (defvar gdb-memory-header
@@ -4059,7 +4075,7 @@ DOC is an optional documentation string."
      "Start address "
      ;; If `gdb-memory-address-expression' is nil, `propertize' would error.
      (propertize (or gdb-memory-address-expression "N/A")
-                 'face font-lock-warning-face
+                 'face 'font-lock-warning-face
                  'help-echo "mouse-1: set start address"
                  'mouse-face 'mode-line-highlight
                  'local-map (gdb-make-header-line-mouse-map
@@ -4070,7 +4086,7 @@ DOC is an optional documentation string."
        "")
      " ["
      (propertize "-"
-                 'face font-lock-warning-face
+                 'face 'font-lock-warning-face
                  'help-echo "mouse-1: decrement address"
                  'mouse-face 'mode-line-highlight
                  'local-map (gdb-make-header-line-mouse-map
@@ -4078,7 +4094,7 @@ DOC is an optional documentation string."
                              #'gdb-memory-show-previous-page))
      "|"
      (propertize "+"
-                 'face font-lock-warning-face
+                 'face 'font-lock-warning-face
                  'help-echo "mouse-1: increment address"
                  'mouse-face 'mode-line-highlight
                  'local-map (gdb-make-header-line-mouse-map
@@ -4087,10 +4103,10 @@ DOC is an optional documentation string."
      "]: "
      ;; If `gdb-memory-address' is nil, `propertize' would error.
      (propertize (or gdb-memory-address "N/A")
-                 'face font-lock-warning-face)
+                 'face 'font-lock-warning-face)
      "  Rows: "
      (propertize (number-to-string gdb-memory-rows)
-                 'face font-lock-warning-face
+                 'face 'font-lock-warning-face
                  'help-echo "mouse-1: set number of columns"
                  'mouse-face 'mode-line-highlight
                  'local-map (gdb-make-header-line-mouse-map
@@ -4098,7 +4114,7 @@ DOC is an optional documentation string."
                              #'gdb-memory-set-rows))
      "  Columns: "
      (propertize (number-to-string gdb-memory-columns)
-                 'face font-lock-warning-face
+                 'face 'font-lock-warning-face
                  'help-echo "mouse-1: set number of columns"
                  'mouse-face 'mode-line-highlight
                  'local-map (gdb-make-header-line-mouse-map
@@ -4106,13 +4122,13 @@ DOC is an optional documentation string."
                              #'gdb-memory-set-columns))
      "  Display Format: "
      (propertize gdb-memory-format
-                 'face font-lock-warning-face
+                 'face 'font-lock-warning-face
                  'help-echo "mouse-3: select display format"
                  'mouse-face 'mode-line-highlight
                  'local-map gdb-memory-format-map)
      "  Unit Size: "
      (propertize (number-to-string gdb-memory-unit)
-                 'face font-lock-warning-face
+                 'face 'font-lock-warning-face
                  'help-echo "mouse-3: select unit size"
                  'mouse-face 'mode-line-highlight
                  'local-map gdb-memory-unit-map)))
@@ -4190,16 +4206,16 @@ DOC is an optional documentation string."
 (defvar gdb-disassembly-font-lock-keywords
   '(;; <__function.name+n>
     ("<\\(\\(\\sw\\|[_.]\\)+\\)\\(\\+[0-9]+\\)?>"
-     (1 font-lock-function-name-face))
+     (1 'font-lock-function-name-face))
     ;; 0xNNNNNNNN <__function.name+n>: opcode
     ("^0x[0-9a-f]+ \\(<\\(\\(\\sw\\|[_.]\\)+\\)\\+[0-9]+>\\)?:[ \t]+\\(\\sw+\\)"
-     (4 font-lock-keyword-face))
+     (4 'font-lock-keyword-face))
     ;; %register(at least i386)
-    ("%\\sw+" . font-lock-variable-name-face)
+    ("%\\sw+" . 'font-lock-variable-name-face)
     ("^\\(Dump of assembler code for function\\) \\(.+\\):"
-     (1 font-lock-comment-face)
-     (2 font-lock-function-name-face))
-    ("^\\(End of assembler dump\\.\\)" . font-lock-comment-face))
+     (1 'font-lock-comment-face)
+     (2 'font-lock-function-name-face))
+    ("^\\(End of assembler dump\\.\\)" . 'font-lock-comment-face))
   "Font lock keywords used in `gdb-disassembly-mode'.")
 
 (defvar gdb-disassembly-mode-map
@@ -4414,7 +4430,7 @@ member."
     map))
 
 (defvar gdb-frames-font-lock-keywords
-  '(("in \\([^ ]+\\)"  (1 font-lock-function-name-face)))
+  '(("in \\([^ ]+\\)"  (1 'font-lock-function-name-face)))
   "Font lock keywords used in `gdb-frames-mode'.")
 
 (define-derived-mode gdb-frames-mode gdb-parent-mode "Frames"

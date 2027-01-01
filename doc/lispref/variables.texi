@@ -1,6 +1,6 @@
 @c -*-texinfo-*-
 @c This is part of the GNU Emacs Lisp Reference Manual.
-@c Copyright (C) 1990--2026 Free Software Foundation, Inc.
+@c Copyright (C) 1990--2027 Free Software Foundation, Inc.
 @c See the file elisp.texi for copying conditions.
 @node Variables
 @chapter Variables
@@ -1749,6 +1749,14 @@ local hook functions that have a non-@code{nil}
 @code{permanent-local-hook} property (@pxref{Setting Hooks}) won't be
 killed, but if the optional @var{kill-permanent} argument is
 non-@code{nil}, even those variables will be killed.
+
+If @var{kill-permanent} is the symbol @code{permanent-local}, this
+function kills local variables and ignores any variable watchers.  If it
+is the symbol @code{reset}, the function ignores variable watchers and
+resets the buffer as if the buffer was newly created.  Use these values
+with caution: for example, @code{reset} sets buffer variables such as
+@code{default-directory} to @code{nil} and thus may result in unexpected
+behavior.
 
 This function also resets certain other information pertaining to the
 buffer: it sets the local keymap to @code{nil}, the syntax table to the

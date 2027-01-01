@@ -1,5 +1,5 @@
 /* Font driver on macOS Core text.
-   Copyright (C) 2009-2026 Free Software Foundation, Inc.
+   Copyright (C) 2009-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -336,9 +336,9 @@ mac_font_shape_1 (NSFont *font, NSString *string,
       i = NSMaxRange (range);
     }
   if (i < stringLength)
-    /* Make the test `used <= glyph_len' below fail if textStorage
-       contained some fonts other than the specified one.  */
-    used = glyph_len + 1;
+    /* Abandon if textStorage contained some fonts other than the
+       specified one.  */
+    used = 0;
   else
     {
       NSRange range = NSMakeRange (0, stringLength);
@@ -530,6 +530,8 @@ mac_font_shape_1 (NSFont *font, NSString *string,
 
       result = used;
     }
+  else if (used > glyph_len)
+    result = - (CFIndex) used;
   [textStorage release];
 
   return result;
@@ -818,7 +820,7 @@ macfont_store_descriptor_attributes (CTFontDescriptorRef desc,
       };
       int i;
 
-      for (i = 0; i < ARRAYELTS (numeric_traits); i++)
+      for (i = 0; i < countof (numeric_traits); i++)
         {
           num = CFDictionaryGetValue (dict, numeric_traits[i].trait);
           if (num && CFNumberGetValue (num, kCFNumberCGFloatType, &floatval))
@@ -2065,7 +2067,7 @@ macfont_create_attributes_with_spec (Lisp_Object spec)
   if (! traits)
     goto err;
 
-  for (i = 0; i < ARRAYELTS (numeric_traits); i++)
+  for (i = 0; i < countof (numeric_traits); i++)
     {
       tmp = AREF (spec, numeric_traits[i].index);
       if (FIXNUMP (tmp))
@@ -3201,7 +3203,7 @@ macfont_shape (Lisp_Object lgstring, Lisp_Object direction)
   len = i;
 
   if (INT_MAX / 2 < len)
-    memory_full (SIZE_MAX);
+    memory_full_up ();
 
   unichars = alloca (sizeof (UniChar) * (len + nonbmp_len));
   nonbmp_indices = alloca (sizeof (CFIndex) * (nonbmp_len + 1));
@@ -3242,6 +3244,8 @@ macfont_shape (Lisp_Object lgstring, Lisp_Object direction)
 
   if (used == 0)
     return Qnil;
+  if (used < 0)
+    return make_fixnum (used);
 
   block_input ();
 
@@ -3905,7 +3909,7 @@ mac_font_create_line_with_string_and_font (CFStringRef string,
     {
       attributes = CFDictionaryCreate (NULL, (const void **) keys,
                                        (const void **) values,
-                                       ARRAYELTS (keys),
+				       countof (keys),
                                        &kCFTypeDictionaryKeyCallBacks,
                                        &kCFTypeDictionaryValueCallBacks);
       CFRelease (values[1]);
@@ -4099,6 +4103,8 @@ mac_font_shape (CTFontRef font, CFStringRef string,
 
       result = used;
     }
+  else
+    result = - used;
   CFRelease (ctline);
 
   return result;
@@ -4121,7 +4127,7 @@ mac_font_get_glyph_for_cid (CTFontRef font, CTCharacterCollection collection,
   CTLineRef ctline = NULL;
 
   string = CFStringCreateWithCharacters (NULL, characters,
-                                         ARRAYELTS (characters));
+					 countof (characters));
 
   if (string)
     {
@@ -4137,7 +4143,7 @@ mac_font_get_glyph_for_cid (CTFontRef font, CTCharacterCollection collection,
 
           attributes = CFDictionaryCreate (NULL, (const void **) keys,
                                            (const void **) values,
-                                           ARRAYELTS (keys),
+					   countof (keys),
                                            &kCFTypeDictionaryKeyCallBacks,
                                            &kCFTypeDictionaryValueCallBacks);
           CFRelease (glyph_info);

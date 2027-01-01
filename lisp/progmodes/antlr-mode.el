@@ -1,6 +1,6 @@
 ;;; antlr-mode.el --- major mode for ANTLR grammar files  -*- lexical-binding: t -*-
 
-;; Copyright (C) 1999-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1999-2027 Free Software Foundation, Inc.
 
 ;; Author: Christoph Wedler <Christoph.Wedler@sap.com>
 ;; Keywords: languages, ANTLR, code generator
@@ -2442,7 +2442,7 @@ Called in PHASE `after-insertion', see `antlr-options-alists'."
       (or (null new-language)
 	  (eq new-language antlr-language)
 	  (let ((font-lock (and (boundp 'font-lock-mode) font-lock-mode)))
-	    (if font-lock (font-lock-mode 0))
+	    (if font-lock (font-lock-mode -1))
 	    (funcall major-mode)                ; TODO: do differently?
 	    (and font-lock (null font-lock-mode) (font-lock-mode 1)))))))
 

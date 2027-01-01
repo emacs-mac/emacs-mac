@@ -1,5 +1,5 @@
 /* Definitions and headers for communication on the pure Gtk+3.
-   Copyright (C) 1995, 2005, 2008-2026 Free Software Foundation, Inc.
+   Copyright (C) 1995, 2005, 2008-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -48,6 +48,8 @@ typedef struct _GdkCursor *Emacs_Cursor;
 typedef void *Color;
 typedef int Window;
 typedef struct _GdkDisplay Display;
+
+#define WINDOW_HANDLE_UINTPTR(h) ((uintptr_t) (h))
 
 /* Xism */
 typedef void *XrmDatabase;

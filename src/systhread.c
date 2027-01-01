@@ -1,5 +1,5 @@
 /* System thread definitions
-Copyright (C) 2012-2026 Free Software Foundation, Inc.
+Copyright (C) 2012-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -413,7 +413,7 @@ sys_cond_destroy (sys_cond_t *cond)
 sys_thread_t
 sys_thread_self (void)
 {
-  return (sys_thread_t) GetCurrentThreadId ();
+  return GetCurrentThreadId ();
 }
 
 bool

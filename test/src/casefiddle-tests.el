@@ -1,6 +1,6 @@
 ;;; casefiddle-tests.el --- tests for casefiddle.c functions -*- lexical-binding: t -*-
 
-;; Copyright (C) 2015-2016, 2018-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2015-2016, 2018-2027 Free Software Foundation, Inc.
 
 ;; This file is part of GNU Emacs.
 
@@ -305,5 +305,14 @@
   (casefiddle-tests--check-syms "Aa_bb cc_DD" "Aa_Bb Cc_DD" "Aa_bb Cc_DD")
   (casefiddle-tests--check-syms "aa_bb cc_dd" "Aa_Bb Cc_Dd" "Aa_bb Cc_dd")
   (casefiddle-tests--check-syms "Aa_Bb Cc_Dd" "Aa_Bb Cc_Dd" "Aa_Bb Cc_Dd"))
+
+(ert-deftest casefiddle-allflags ()
+  "Check that all-flags events are properly handled by `upcase'."
+  ;; U+00FF LATIN SMALL LETTER Y WITH DIAERESIS
+  ;; U+0178 LATIN CAPITAL LETTER Y WITH DIAERESIS
+  (should (= (upcase ?\xff)
+             ?\x178))
+  (should (= (upcase ?\A-\C-\H-\S-\s-\M-\xff)
+             ?\A-\C-\H-\S-\s-\M-\x178)))
 
 ;;; casefiddle-tests.el ends here

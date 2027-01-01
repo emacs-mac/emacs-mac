@@ -4863,7 +4863,7 @@ mac_cgevent_to_input_event (CGEventRef cgevent, struct input_event *buf)
 
   if (flags & kCGEventFlagMaskShift)
     emacs_modifiers |= shift_modifier;
-  for (i = 0; i < ARRAYELTS (mask_table); i++)
+  for (i = 0; i < countof (mask_table); i++)
     if (flags & mask_table[i].device_indep)
       {
 	Lisp_Object modifier_symbols[NSIDES];
@@ -5670,7 +5670,7 @@ mac_term_init (Lisp_Object display_name, char *xrm_option, char *resource_name)
       static char const at[] = " at ";
       ptrdiff_t nbytes = sizeof (title) + sizeof (at);
       if (INT_ADD_WRAPV (nbytes, SBYTES (system_name), &nbytes))
-	memory_full (SIZE_MAX);
+	memory_full_up ();
       dpyinfo->mac_id_name = xmalloc (nbytes);
       sprintf (dpyinfo->mac_id_name, "%s%s%s", title, at, SDATA (system_name));
     }

@@ -1,6 +1,6 @@
 ;;; latin-pre.el --- Quail packages for inputting various European characters  -*-coding: utf-8; lexical-binding: t -*-
 
-;; Copyright (C) 1997-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1997-2027 Free Software Foundation, Inc.
 ;; Copyright (C) 1997, 1998, 1999, 2000, 2001, 2002, 2003, 2004, 2005,
 ;;   2006, 2007, 2008, 2009, 2010, 2011
 ;;   National Institute of Advanced Industrial Science and Technology (AIST)
@@ -1147,6 +1147,7 @@ of characters from a single Latin-N charset.
  ("'O" ?Ó)
  ("'U" ?Ú)
  ("'W" ?Ẃ)
+ ("'-W" ?Ⱳ)
  ("'Y" ?Ý)
  ("'a" ?á)
  ("'e" ?é)
@@ -1154,6 +1155,7 @@ of characters from a single Latin-N charset.
  ("'o" ?ó)
  ("'u" ?ú)
  ("'w" ?ẃ)
+ ("'-w" ?ⱳ)
  ("'y" ?ý)
  (".B" ?Ḃ)
  (".C" ?Ċ)
@@ -1165,6 +1167,8 @@ of characters from a single Latin-N charset.
  (".P" ?Ṗ)
  (".S" ?Ṡ)
  (".T" ?Ṫ)
+ (".W" ?Ẇ)
+ (".-W" ?Ẉ)
  (".Z" ?Ż)
  (".b" ?ḃ)
  (".c" ?ċ)
@@ -1175,6 +1179,8 @@ of characters from a single Latin-N charset.
  (".p" ?ṗ)
  (".s" ?ṡ)
  (".t" ?ṫ)
+ (".w" ?ẇ)
+ (".-w" ?ẉ)
  (".z" ?ż)
  ("/ " ?/)
  ("/#" ?£)
@@ -1204,6 +1210,7 @@ of characters from a single Latin-N charset.
  ("/i" ?ı)
  ("/o" ?ø)
  ("/o" ?œ)
+ ("/w" ?ẘ)
  ("/z" ?ż)
  ("\" " ?\")
  ("\"A" ?Ä)

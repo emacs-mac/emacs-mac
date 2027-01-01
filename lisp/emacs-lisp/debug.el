@@ -1,6 +1,6 @@
 ;;; debug.el --- debuggers and related commands for Emacs  -*- lexical-binding: t -*-
 
-;; Copyright (C) 1985-1986, 1994, 2001-2026 Free Software Foundation,
+;; Copyright (C) 1985-1986, 1994, 2001-2027 Free Software Foundation,
 ;; Inc.
 
 ;; Maintainer: emacs-devel@gnu.org
@@ -157,8 +157,6 @@ where CAUSE can be:
   (pcase args
     (`(error ,err . ,_) (and (consp err) (eq err debugger--last-error)))))
 
-;;;###autoload
-(setq debugger 'debug)
 ;;;###autoload
 (defun debug (&rest args)
   "Enter debugger.  \\<debugger-mode-map>`\\[debugger-continue]' returns from the debugger.

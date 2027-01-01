@@ -1,6 +1,6 @@
 /* Declarations having to do with GNU Emacs syntax tables.
 
-Copyright (C) 1985, 1993-1994, 1997-1998, 2001-2026 Free Software
+Copyright (C) 1985, 1993-1994, 1997-1998, 2001-2027 Free Software
 Foundation, Inc.
 
 This file is part of GNU Emacs.
@@ -85,6 +85,7 @@ struct gl_state_s
 					   and possibly at the
 					   intervals too, depending
 					   on:  */
+  ptrdiff_t dotpos;		        /* Position matched by 'at_pos'.  */
 };
 
 extern struct gl_state_s gl_state;

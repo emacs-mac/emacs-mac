@@ -1,7 +1,7 @@
 /* -*- coding: utf-8 -*- */
 /* GNU Emacs case conversion functions.
 
-Copyright (C) 1985, 1994, 1997-1999, 2001-2026 Free Software Foundation,
+Copyright (C) 1985, 1994, 1997-1999, 2001-2027 Free Software Foundation,
 Inc.
 
 This file is part of GNU Emacs.
@@ -253,7 +253,7 @@ do_casify_natnum (struct casing_context *ctx, Lisp_Object obj)
 
   /* If the character has higher bits set above the flags, return it unchanged.
      It is not a real character.  */
-  if (! (0 <= ch && ch <= flagbits))
+  if (! (0 <= ch && ch <= flagbits + MAX_CHAR))
     return obj;
 
   int flags = ch & flagbits;

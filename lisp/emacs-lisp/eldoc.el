@@ -1,6 +1,6 @@
 ;;; eldoc.el --- Show function arglist or variable docstring in echo area  -*- lexical-binding:t; -*-
 
-;; Copyright (C) 1996-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1996-2027 Free Software Foundation, Inc.
 
 ;; Author: Noah Friedman <friedman@splode.com>
 ;; Keywords: extensions
@@ -319,7 +319,7 @@ Otherwise, it displays the message like `message' would."
 	    (window-buffer
 	     (or (window-in-direction 'above (minibuffer-window))
 		 (minibuffer-selected-window)
-		 (get-largest-window)))
+		 (get-largest-window nil t)))
           (when (and mode-line-format
                      (not (and (listp mode-line-format)
                                (assq 'eldoc-mode-line-string mode-line-format))))

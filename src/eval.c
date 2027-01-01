@@ -1,6 +1,6 @@
 /* Evaluator for GNU Emacs Lisp interpreter.
 
-Copyright (C) 1985-1987, 1993-1995, 1999-2026 Free Software Foundation,
+Copyright (C) 1985-1987, 1993-1995, 1999-2027 Free Software Foundation,
 Inc.
 
 This file is part of GNU Emacs.
@@ -1223,7 +1223,10 @@ usage: (while TEST BODY...)  */)
 
 struct funcall_with_delayed_message_data
 {
-  Lisp_Object *message;
+  /* MESSAGE and BEFORE should be pointers to objects on the stack, so
+     that the garbage collector can find them.  */
+  Lisp_Object *message, *before;
+  bool restore;
   struct atimer *timer;
 };
 
@@ -1234,7 +1237,10 @@ with_delayed_message_display (struct atimer *timer)
     = timer->client_data;
   if (data->timer)
     {
+      if (data->before)
+	*data->before = Fcurrent_message ();
       message3 (*data->message);
+      data->restore = true;
       data->timer = NULL;
     }
 }
@@ -1249,28 +1255,42 @@ with_delayed_message_cancel (void *datap)
       cancel_atimer (data->timer);
       data->timer = NULL;
     }
+  if (data->before && data->restore)
+    message3 (*data->before);
 }
 
 DEFUN ("funcall-with-delayed-message",
        Ffuncall_with_delayed_message, Sfuncall_with_delayed_message,
-       3, 3, 0,
+       3, 4, 0,
        doc: /* Like `funcall', but display MESSAGE if FUNCTION takes longer than TIMEOUT.
 TIMEOUT is a number of seconds, and can be an integer or a floating
 point number.
 
 If FUNCTION takes less time to execute than TIMEOUT seconds, MESSAGE
-is not displayed.  */)
-  (Lisp_Object timeout, Lisp_Object message, Lisp_Object function)
+is not displayed.
+
+If TEMP is non-nil, restore the previous message after FUNCTION
+finishes, if any.  */)
+  (Lisp_Object timeout, Lisp_Object message, Lisp_Object function,
+   Lisp_Object temp)
 {
   specpdl_ref count = SPECPDL_INDEX ();
 
   CHECK_NUMBER (timeout);
   CHECK_STRING (message);
 
+  Lisp_Object before = Qnil;
+
+  /* We can't use a normal timer here, because FUNCTION might never call
+     `sit-for' or similar functions, in which case the timer would never
+     fire.  See https://debbugs.gnu.org/cgi/bugreport.cgi?bug=19776#25.
+     So we use an atimer.  */
+
   /* Set up the atimer.  */
   struct timespec interval = dtotimespec (XFLOATINT (timeout));
   struct funcall_with_delayed_message_data data
-    = { .message = &message };
+    = { .message = &message,
+	.before = NILP (temp) ? NULL : &before };
   data.timer = start_atimer (ATIMER_RELATIVE, interval,
 			     with_delayed_message_display,
 			     &data);
@@ -1645,7 +1665,7 @@ internal_lisp_condition_case (Lisp_Object var, Lisp_Object bodyform,
      SAFE_ALLOCA won't work here due to the setjmp, so impose a
      MAX_ALLOCA limit.  */
   if (MAX_ALLOCA / word_size < clausenb)
-    memory_full (SIZE_MAX);
+    memory_full_up ();
   Lisp_Object volatile *clauses = alloca (clausenb * sizeof *clauses);
   clauses += clausenb;
   *--clauses = make_fixnum (0);
@@ -3304,7 +3324,7 @@ funcall_subr_1 (struct Lisp_Subr *subr, ptrdiff_t numargs, Lisp_Object *args)
 	  Lisp_Object *a;
 	  if (numargs < maxargs)
 	    {
-	      eassume (maxargs <= ARRAYELTS (argbuf));
+	      eassume (maxargs <= countof (argbuf));
 	      a = argbuf;
 	      memcpy (a, args, numargs * word_size);
 	      memclear (a + numargs, (maxargs - numargs) * word_size);

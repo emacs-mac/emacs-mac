@@ -1,6 +1,6 @@
 ;;; unidata-gen.el --- Create files containing character property data  -*- lexical-binding:t -*-
 
-;; Copyright (C) 2008-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2008-2027 Free Software Foundation, Inc.
 
 ;; Copyright (C) 2005, 2006, 2007, 2008, 2009, 2010, 2011
 ;;   National Institute of Advanced Industrial Science and Technology (AIST)
@@ -1037,10 +1037,10 @@ Property value is a symbol `o' (Open), `c' (Close), or `n' (None)."
 			       (cdr (assq elt word-list))))
 		  (setcar tail (string code))
 		  (setq tail (cdr tail)))
-		(aset vec i (mapconcat #'identity (aref vec i) "")))))
+		(aset vec i (mapconcat #'identity (aref vec i))))))
 	  (set-char-table-range
 	   table (cons idx (+ idx 127))
-	   (mapconcat #'identity vec "")))))
+	   (mapconcat #'identity vec)))))
 
     (setq block-word-table (make-vector (length block-list) nil))
     (setq idx 0)

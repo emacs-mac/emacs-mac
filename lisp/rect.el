@@ -1,6 +1,6 @@
 ;;; rect.el --- rectangle functions for GNU Emacs  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1985, 1999-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1985, 1999-2027 Free Software Foundation, Inc.
 
 ;; Maintainer: Didier Verna <didier@didierverna.net>
 ;; Keywords: internal
@@ -114,11 +114,22 @@ Point is at the end of the segment of this line within the rectangle."
             (if (window-parameter nil 'rectangle--point-crutches)
                 (setf (window-parameter nil 'rectangle--point-crutches) nil))
           (if rectangle--mark-crutches (setq rectangle--mark-crutches nil)))
-      ;; If move-to-column overshot, move back one char so we're
-      ;; at the position where rectangle--highlight-for-redisplay
-      ;; will add the overlay (so that the cursor can be drawn at the
-      ;; right place).
-      (when (> c col) (forward-char -1))
+      ;; If move-to-column overshot, move back to the start of the
+      ;; character or grapheme cluster so we're at the position where
+      ;; rectangle--highlight-for-redisplay will add the overlay (so
+      ;; that the cursor can be drawn at the right place).
+      (when (> c col)
+        (forward-char -1)
+        (let ((target (current-column)))
+          (while (and (not (bolp))
+                      ;; Invisible characters occupy zero columns, so
+                      ;; stop before them to stay at the start of the
+                      ;; visible glyph.
+                      (not (invisible-p (1- (point))))
+                      (save-excursion
+                        (forward-char -1)
+                        (= (current-column) target)))
+            (forward-char -1))))
       (setf (if (eq kind 'point)
                 (window-parameter nil 'rectangle--point-crutches)
               rectangle--mark-crutches)
@@ -868,16 +879,16 @@ Ignores `line-move-visual'."
          (eq (nth 5 rol) (point)))
     rol)
    (t
-    (save-excursion
-      (let* ((pt (point))
-             (nrol nil)
-             (old (if (eq 'rectangle (car-safe rol))
-                      (nthcdr 6 rol)
-                    (funcall redisplay-unhighlight-region-function rol)
-                    nil)))
-        (cl-assert (eq (window-buffer window) (current-buffer)))
-        ;; `rectangle--pos-cols' looks up the `selected-window's parameter!
-        (with-selected-window window
+    (let* ((pt (point))
+           (nrol nil)
+           (old (if (eq 'rectangle (car-safe rol))
+                    (nthcdr 6 rol)
+                  (funcall redisplay-unhighlight-region-function rol)
+                  nil)))
+      (cl-assert (eq (window-buffer window) (current-buffer)))
+      ;; `rectangle--pos-cols' looks up the `selected-window's parameter!
+      (with-selected-window window
+        (save-excursion
           (let* ((cols (rectangle--pos-cols start end))
                  (startcol (car cols))
                  (endcol (cdr cols))
@@ -976,12 +987,12 @@ Ignores `line-move-visual'."
                   (and (zerop (forward-line 1))
                        (bolp)
                        (<= (point) end-pt))))
-            )
-          )
-        (mapc #'delete-overlay old)
-        `(rectangle ,(buffer-chars-modified-tick)
-                    ,start ,end ,(rectangle--crutches) ,pt
-                    ,@nrol))))))
+            ))
+        )
+      (mapc #'delete-overlay old)
+      `(rectangle ,(buffer-chars-modified-tick)
+                  ,start ,end ,(rectangle--crutches) ,pt
+                  ,@nrol)))))
 
 (defun rectangle--unhighlight-for-redisplay (orig rol)
   (if (not (eq 'rectangle (car-safe rol)))

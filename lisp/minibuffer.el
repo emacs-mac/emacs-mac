@@ -1,6 +1,6 @@
 ;;; minibuffer.el --- Minibuffer and completion functions -*- lexical-binding: t -*-
 
-;; Copyright (C) 2008-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2008-2027 Free Software Foundation, Inc.
 
 ;; Author: Stefan Monnier <monnier@iro.umontreal.ca>
 ;; Package: emacs
@@ -1581,6 +1581,15 @@ Calls `completion-boundaries' with STRING, COLLECTION, PRED, SUFFIX."
          (end (+ (length string) (cdr boundaries))))
     (>= start pos end)))
 
+(defvar completion-list-inhibit-functions nil
+  "Abnormal hook for inhibiting display of the *Completions* buffer.
+If any of these functions returns non-nil, it inhibits the display
+of *Completions*.")
+
+(defun completion-list-inhibit-p ()
+  "Return non-nil to inhibit the display of the *Completions* buffer."
+  (run-hook-with-args-until-success 'completion-list-inhibit-functions))
+
 (defun completion--do-completion (beg end &optional
                                       try-completion-function expect-exact)
   "Do the completion and return a summary of what happened.
@@ -1671,7 +1680,7 @@ when the buffer's text is already an exact match."
                   (when (and threshold
                              (not completed)
                              (not only-changed-boundaries))
-                   (completion-all-sorted-completions beg end))))
+                    (completion-all-sorted-completions beg end))))
             (completion--flush-all-sorted-completions)
             (cond
              ((and (consp (cdr comps)) ;; There's something to cycle.
@@ -1686,6 +1695,7 @@ when the buffer's text is already an exact match."
               (minibuffer-force-complete beg end))
              ((or completed only-changed-boundaries)
               (cond
+               ((completion-list-inhibit-p)) ; Bug#81537.
                ((pcase completion-auto-help
                   ('visible (minibuffer--completions-visible))
                   ('always t))
@@ -1699,14 +1709,16 @@ when the buffer's text is already an exact match."
                                           'exact 'unknown))))))
              ;; Show the completion table, if requested.
              ((not exact)
-	      (if (pcase completion-auto-help
-                    ('lazy (eq this-command last-command))
-                    (_ completion-auto-help))
+	      (if (if (or (eq completion-auto-help 'lazy)
+                          (completion-list-inhibit-p)) ; Bug#81537.
+                      (eq this-command last-command)
+                    completion-auto-help)
                   (minibuffer-completion-help beg end)
                 (completion--message "Next char not unique")))
              ;; If the last exact completion and this one were the same, it
              ;; means we've already given a "Complete, but not unique" message
-             ;; and the user's hit TAB again, so now we give him help.
+             ;; and the user's hit TAB again, so now we give him help
+             ;; (even if `completion-list-inhibit-p' returns non-nil).
              (t
               (when (and (eq this-command last-command) completion-auto-help)
                 (minibuffer-completion-help beg end))
@@ -1730,6 +1742,9 @@ scroll the window of possible completions."
                         minibuffer-completion-table
                         minibuffer-completion-predicate))
 
+(defvar-local completion--attempt-state nil
+  "`buffer-chars-modified-tick' and `point' at the time of the last TAB.")
+
 (defun completion--in-region-1 (beg end)
   ;; If the previous command was not this,
   ;; mark the completion buffer obsolete.
@@ -1739,31 +1754,43 @@ scroll the window of possible completions."
     (setq minibuffer-scroll-window nil))
 
   (cond
-   ;; If there's a fresh completion window with a live buffer,
-   ;; and this command is repeated, scroll that window.
-   ((and (window-live-p minibuffer-scroll-window)
-         (eq t (frame-visible-p (window-frame minibuffer-scroll-window))))
+   ((and
+     ;; If this command is repeated, and the buffer hasn't changed since
+     ;; the last time we tried to complete...
+     (let ((state (cons (buffer-chars-modified-tick) (point))))
+       (prog1 (equal completion--attempt-state state)
+         (setq completion--attempt-state state)))
+     ;; ...and there's a window displaying completions...
+     (window-live-p minibuffer-scroll-window)
+     (eq t (frame-visible-p (window-frame minibuffer-scroll-window))))
+    ;; ...scroll that window.
     (let ((window minibuffer-scroll-window))
       (with-current-buffer (window-buffer window)
-        (cond
-         ;; Here this is possible only when second-tab, but instead of
-         ;; scrolling the completion list window, switch to it below,
-         ;; outside of `with-current-buffer'.
-         ((eq completion-auto-select 'second-tab))
-         ;; Reverse tab
-         ((equal (this-command-keys) [backtab])
-          (if (pos-visible-in-window-p (point-min) window)
-              ;; If beginning is in view, scroll up to the end.
-              (set-window-point window (point-max))
-            ;; Else scroll down one screen.
-            (with-selected-window window (scroll-down))))
-         ;; Normal tab
-         (t
-          (if (pos-visible-in-window-p (point-max) window)
-              ;; If end is in view, scroll up to the end.
-              (set-window-start window (point-min) nil)
-            ;; Else scroll down one screen.
-            (with-selected-window window (scroll-up))))))
+        (let* ((pm (point-max))
+               ;; If completions buffer ends in a newline (e.g. when
+               ;; `completions-format' is 'vertical), disregard that
+               ;; when checking `pos-visible-in-window-p' to prevent
+               ;; unnecessary scrolling (bug#81630).
+               (pt (if (eq (char-before pm) ?\C-j) (1- pm) pm)))
+          (cond
+           ;; Here this is possible only when second-tab, but instead of
+           ;; scrolling the completion list window, switch to it below,
+           ;; outside of `with-current-buffer'.
+           ((eq completion-auto-select 'second-tab))
+           ;; Reverse tab
+           ((equal (this-command-keys) [backtab])
+            (if (pos-visible-in-window-p (point-min) window)
+                ;; If beginning is in view, scroll up to the end.
+                (set-window-point window pt)
+              ;; Else scroll down one screen.
+              (with-selected-window window (scroll-down))))
+           ;; Normal tab
+           (t
+            (if (pos-visible-in-window-p pt window)
+                ;; If end is in view, scroll up to the end.
+                (set-window-start window (point-min) nil)
+              ;; Else scroll down one screen.
+              (with-selected-window window (scroll-up)))))))
       (when (eq completion-auto-select 'second-tab)
         (switch-to-completions))
       nil))
@@ -1774,12 +1801,18 @@ scroll the window of possible completions."
    (t (prog1 (pcase (completion--do-completion beg end)
                (#b000 nil)
                (_     t))
-        (if (window-live-p minibuffer-scroll-window)
-            (and (eq completion-auto-select t)
-                 (eq t (frame-visible-p (window-frame minibuffer-scroll-window)))
-                 ;; When the completion list window was displayed, select it.
-                 (switch-to-completions))
-          (completion-in-region-mode -1))))))
+        ;; FIXME: This part of the fix for bug#81537 reintroduces
+        ;; bug#67001 for `icomplete-in-buffer' users.  It's not as bad
+        ;; for them because Icomplete users probably expect to have to
+        ;; C-g out of completion before using other bindings, but maybe
+        ;; we can still fix it.  --spwhitton
+        (unless (completion-list-inhibit-p)
+          (if (window-live-p minibuffer-scroll-window)
+              (and (eq completion-auto-select t)
+                   (eq t (frame-visible-p (window-frame minibuffer-scroll-window)))
+                   ;; When the completion list window was displayed, select it.
+                   (switch-to-completions))
+            (completion-in-region-mode -1)))))))
 
 (defun completion--cache-all-sorted-completions (beg end comps)
   (add-hook 'after-change-functions
@@ -2071,7 +2104,7 @@ If `minibuffer-completion-confirm' is `confirm-after-completion',
  `minibuffer-confirm-exit-commands', and accept the input
  otherwise."
   (interactive "P")
-  (when (completion--selected-candidate)
+  (when (completion-selected-candidate)
     (minibuffer-choose-completion t t))
   (unless no-exit
     (completion-complete-and-exit (minibuffer--completion-prompt-end) (point-max)
@@ -2586,7 +2619,7 @@ and with BASE-SIZE appended as the last element."
                  com-str-len (1+ com-str-len)
                  'face 'completions-first-difference str))
               str)))
-      (if completion-lazy-hilit
+      (if (completion-lazy-hilit-p)
           (setq completion-lazy-hilit-fn hilit-fn)
         (setq completions
               (mapcar
@@ -2603,6 +2636,11 @@ and with BASE-SIZE appended as the last element."
                  elem)
                completions)))
       (nconc completions base-size))))
+
+(defun completion-lazy-hilit-p ()
+  "Return non-nil if the completion frontend supports lazy highlighting."
+  (or completion-lazy-hilit
+      (alist-get 'lazy-highlight completion-frontend-properties)))
 
 (defun display-completion-list (completions &optional common-substring group-fun)
   "Display the list of completions, COMPLETIONS, using `standard-output'.
@@ -2843,13 +2881,16 @@ has been requested by the completion table."
                        minibuffer-completion-table
                        minibuffer-completion-predicate
                        (- (point) start)
-                       md)))
+                       md))
+         (last (last completions))
+         (base-size (or (cdr last) 0)))
     (message nil)
     (when (or completion-auto-deselect completion-eager-update)
       (add-hook 'after-change-functions #'completions--after-change nil t))
     (if (or (null completions)
             (and (not (consp (cdr completions)))
-                 (equal (car completions) string)))
+                 (equal (car completions)
+                        (substring string base-size))))
         (progn
           ;; If there are no completions, or if the current input is already
           ;; the sole completion, then hide (previous&stale) completions.
@@ -2860,9 +2901,8 @@ has been requested by the completion table."
 	      (ding)
 	      (completion--message "No match"))))
 
-      (let* ((last (last completions))
-             (base-size (or (cdr last) 0))
-             (prefix (unless (zerop base-size) (substring string 0 base-size)))
+      (let* ((prefix (and (plusp base-size)
+                          (substring string 0 base-size)))
              (minibuffer-completion-base (substring string 0 base-size))
              (ctable minibuffer-completion-table)
              (cpred minibuffer-completion-predicate)
@@ -2899,6 +2939,54 @@ has been requested by the completion table."
              ;; minibuffer-hide-completions will know whether to
              ;; delete the window or not.
              (display-buffer-mark-dedicated 'soft))
+
+        ;; Remove the base-size tail because `sort' requires a properly
+        ;; nil-terminated list.
+        (when last (setcdr last nil))
+
+        ;; Sort first using the `display-sort-function'.
+        ;; FIXME: This function is for the output of
+        ;; all-completions, not
+        ;; completion-all-completions.  Often it's the
+        ;; same, but not always.
+        (setq completions
+              (if sort-fun
+                  (funcall sort-fun completions)
+                (pcase completions-sort
+                  ('nil completions)
+                  ('alphabetical
+                   (minibuffer-sort-alphabetically completions))
+                  ('historical
+                   (minibuffer-sort-by-history completions))
+                  (_ (funcall completions-sort completions)))))
+
+        ;; After sorting, group the candidates using the
+        ;; `group-function'.
+        (when group-fun
+          (setq completions
+                (minibuffer--group-by
+                 group-fun
+                 (pcase completions-group-sort
+                   ('nil #'identity)
+                   ('alphabetical
+                    (lambda (groups)
+                      (sort groups
+                            (lambda (x y)
+                              (string< (car x) (car y))))))
+                   (_ completions-group-sort))
+                 completions)))
+
+        (cond
+         (aff-fun
+          (setq completions
+                (funcall aff-fun completions)))
+         (ann-fun
+          (setq completions
+                (mapcar (lambda (s)
+                          (let ((ann (funcall ann-fun s)))
+                            (if ann (list s ann) s)))
+                        completions))))
+
         (with-current-buffer-window
           "*Completions*"
           ;; This is a copy of `display-buffer-fallback-action'
@@ -2919,50 +3007,6 @@ has been requested by the completion table."
             (body-function
              . ,#'(lambda (window)
                     (with-current-buffer mainbuf
-                      ;; Remove the base-size tail because `sort' requires a properly
-                      ;; nil-terminated list.
-                      (when last (setcdr last nil))
-
-                      ;; Sort first using the `display-sort-function'.
-                      ;; FIXME: This function is for the output of
-                      ;; all-completions, not
-                      ;; completion-all-completions.  Often it's the
-                      ;; same, but not always.
-                      (setq completions (if sort-fun
-                                            (funcall sort-fun completions)
-                                          (pcase completions-sort
-                                            ('nil completions)
-                                            ('alphabetical (minibuffer-sort-alphabetically completions))
-                                            ('historical (minibuffer-sort-by-history completions))
-                                            (_ (funcall completions-sort completions)))))
-
-                      ;; After sorting, group the candidates using the
-                      ;; `group-function'.
-                      (when group-fun
-                        (setq completions
-                              (minibuffer--group-by
-                               group-fun
-                               (pcase completions-group-sort
-                                 ('nil #'identity)
-                                 ('alphabetical
-                                  (lambda (groups)
-                                    (sort groups
-                                          (lambda (x y)
-                                            (string< (car x) (car y))))))
-                                 (_ completions-group-sort))
-                               completions)))
-
-                      (cond
-                       (aff-fun
-                        (setq completions
-                              (funcall aff-fun completions)))
-                       (ann-fun
-                        (setq completions
-                              (mapcar (lambda (s)
-                                        (let ((ann (funcall ann-fun s)))
-                                          (if ann (list s ann) s)))
-                                      completions))))
-
                       (with-current-buffer standard-output
                         (setq-local completion-base-position base-position)
                         (setq-local completion-list-insert-choice-function
@@ -3148,7 +3192,7 @@ Also respects the obsolete wrapper hook `completion-in-region-functions'.
   ;; If a completion is selected, RET will choose it.
   "RET" `(menu-item "" minibuffer-choose-completion :filter
                     ,(lambda (cmd)
-                       (when (completion--selected-candidate)
+                       (when (completion-selected-candidate)
                          cmd)))
   "M-<up>"   #'minibuffer-previous-completion
   "M-<down>" #'minibuffer-next-completion
@@ -3211,6 +3255,23 @@ Also respects the obsolete wrapper hook `completion-in-region-functions'.
 (setq minor-mode-map-alist
       (delq (assq 'completion-in-region-mode minor-mode-map-alist)
             minor-mode-map-alist))
+
+(defvar completion-frontend-properties nil
+  "Alist of properties describing the current completion frontend.
+
+Frontends may let-bind this variable while calling a completion backend
+to provide information which the backend can use to optimize or adjust
+its behavior.  More specifically, frontends should bind this variable
+when calling `completion-try-completion' or `completion-all-completions'.
+
+Currently known frontend properties are:
+
+- \\+`no-annotations': if non-nil, the frontend ignores any
+  `annotation-function'/`affixation-function'.
+
+- \\+`lazy-highlight': If non-nil, the front-end does not require
+  `completion-all-completions' completions to be highlighted and knows
+  to call the function `completion-lazy-hilit' as needed instead.")
 
 (defvar completion-at-point-functions '(tags-completion-at-point-function)
   "Special hook to find the completion table for the entity at point.
@@ -3359,7 +3420,7 @@ The completion method is determined by `completion-at-point-functions'."
 If NO-EXIT is non-nil, don't `exit-minibuffer', just insert the selected
 completion."
   (interactive "P")
-  (when (completion--selected-candidate)
+  (when (completion-selected-candidate)
     (minibuffer-choose-completion t t))
   (unless no-exit
     (exit-minibuffer)))
@@ -3506,11 +3567,15 @@ in the minibuffer window."
                     (window-buffer (active-minibuffer-window))))
         window))))
 
-(defun completion--selected-candidate ()
-  "Return the selected completion candidate if any."
+(defun completion-selected-candidate ()
+  "Return the selected completion candidate or nil if none selected."
   (when-let* ((window (minibuffer--completions-visible)))
     (with-current-buffer (window-buffer window)
       (get-text-property (point) 'completion--string))))
+
+(define-obsolete-function-alias
+  'completion--selected-candidate
+  'completion-selected-candidate "32.1")
 
 (defun minibuffer-visible-completions--filter (cmd)
   "Return CMD if `minibuffer-visible-completions' bindings should be active."
@@ -4371,7 +4436,7 @@ or a symbol, see `completion-pcm--merge-completions'."
               (setq p0 p)
             (push (substring string p (match-end 0)) pattern)
             ;; `any-delim' is used so that "a-b" also finds "array->beginning".
-            (setq pending (if completion-pcm-leading-wildcard 'prefix 'any-delim))
+            (setq pending 'any-delim)
             (setq p0 (match-end 0))))
         (setq p p0))
 
@@ -4515,9 +4580,10 @@ strings with the `face' property.")
 
 (defun completion-lazy-hilit (str)
   "Return a copy of completion candidate STR that is `face'-propertized.
-See documentation of the variable `completion-lazy-hilit' for more
-details."
-  (if (and completion-lazy-hilit completion-lazy-hilit-fn)
+Apply `completion-lazy-hilit-fn' if it is set and the frontend supports
+lazy highlighting (see `completion-lazy-hilit-p'), otherwise return STR
+as is."
+  (if (and (completion-lazy-hilit-p) completion-lazy-hilit-fn)
       (funcall completion-lazy-hilit-fn (copy-sequence str))
     str))
 
@@ -4570,7 +4636,7 @@ see) for later lazy highlighting."
            (re (completion-pcm--segments->regex segments 'group))
            (point-idx (completion-pcm--segments-point-idx segments)))
       (setq completion-pcm--regexp re)
-      (cond (completion-lazy-hilit
+      (cond ((completion-lazy-hilit-p)
              (setq completion-lazy-hilit-fn
                    (lambda (str) (completion--hilit-from-re str re point-idx)))
              completions)
@@ -4779,6 +4845,10 @@ the same set of elements."
                   (when (seq-some (lambda (elem) (eq elem 'prefix)) wildcards)
                     (setq prefix (substring prefix 0 (length fixed))))
                   (push prefix res)
+                  (when (seq-every-p (lambda (comp) (< (length prefix) (length comp))) comps)
+                    ;; Wherever the user could type a character to disambiguate between
+                    ;; completions, possibly move point there.
+                    (push 'nonempty res))
                   ;; Push all the wildcards in this stretch, to preserve `point' and
                   ;; `star' wildcards before ELEM.  Collapse multiple `star's down to one
                   ;; on each side of point. (bug#81394)
@@ -4858,6 +4928,7 @@ the same set of elements."
            ;; the last place where there's something to choose, or
            ;; at the very end.
            (pointpat (or (memq 'point mergedpat)
+                         (memq 'nonempty mergedpat)
                          (memq 'any   mergedpat)
                          (memq 'star  mergedpat)
                          ;; Not `prefix'.
@@ -4947,17 +5018,15 @@ used by `completion--flex-cost' for Gotoh algorithm matching.")
  "It never did anything very useful anyway."
  "31.0")
 
-(cl-defun completion--flex-cost (pat str &optional dont-error)
+(defun completion--flex-cost (pat str)
   "Compute flex cost of STR matching PAT using Gotoh algorithm.
-If DONT-ERROR, return nil if PAT cannot match STR.
-Return (NORMALIZED-COST . MATCHES) where NORMALIZED-COST is a
-number (lower = better) and MATCHES is a list of match positions in STR."
+Return nil if PAT cannot match STR, else (NORMALIZED-COST . MATCHES)
+where NORMALIZED-COST is a number (lower = better) and MATCHES is a list
+of match positions in STR."
   (pcase-let ((`(,cost . ,matches)
                (completion--flex-cost-gotoh pat str)))
-    (unless cost
-      (if dont-error (cl-return-from completion--flex-cost nil)
-        (error "Pattern %s does not match %s" pat str)))
-    (cons (* (1+ cost) (- (length str) (length pat))) matches)))
+    (when cost
+      (cons (* (1+ cost) (- (length str) (length pat))) matches))))
 
 (defun completion--flex-adjust-metadata (metadata)
   "If `flex' is actually doing filtering, adjust sorting."
@@ -5011,7 +5080,7 @@ usual. Returns (ALL PAT PREFIX SUFFIX)."
             (cl-loop
              for c in all
              for c2 = (or (get-text-property 0 'completion--unquoted c) c)
-             for (cost . matches) = (completion--flex-cost pat2 c2 t)
+             for (cost . matches) = (completion--flex-cost pat2 c2)
              when cost
              collect (propertize
                       c2 'flex-cost cost 'flex-matches matches)))))
@@ -5060,7 +5129,7 @@ usual. Returns (ALL PAT PREFIX SUFFIX)."
                    (1+ special-match) (+ 2 special-match)
                    'completions-first-difference nil str))))
             str))
-    (unless completion-lazy-hilit
+    (unless (completion-lazy-hilit-p)
       (setq all (mapcar completion-lazy-hilit-fn all)))
     ;; Store pattern for adjust-metadata to use
     (setq completion-flex--pattern-str pattern-str)
@@ -5119,24 +5188,12 @@ usual. Returns (ALL PAT PREFIX SUFFIX)."
 
 (defun completion-shorthand-try-completion (string table pred point)
   "Try completion with `read-symbol-shorthands' of original buffer."
-  (cl-loop with expanded
-           for (short . long) in
-           (with-current-buffer minibuffer--original-buffer
-             read-symbol-shorthands)
-           for probe =
-           (and (> point (length short))
-                (string-prefix-p short string)
-                (try-completion (setq expanded
-                                      (concat long
-                                              (substring
-                                               string
-                                               (length short))))
-                                table pred))
-           when probe
-           do (message "Shorthand expansion")
-           and return (cons expanded (max (length long)
-                                          (+ (- point (length short))
-                                             (length long))))))
+  (let ((expanded (with-current-buffer minibuffer--original-buffer
+                    (shorthands-to-longhand string))))
+    (when (and (not (equal expanded string))
+               (try-completion expanded table pred))
+      (cons expanded (+ (- point (length string))
+                        (length expanded))))))
 
 (defun completion-shorthand-all-completions (_string _table _pred _point)
   ;; no-op: For now, we don't want shorthands to list all the possible

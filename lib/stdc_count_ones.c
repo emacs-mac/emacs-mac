@@ -1,5 +1,5 @@
 /* stdc_count_ones_* functions.
-   Copyright (C) 2024-2026 Free Software Foundation, Inc.
+   Copyright (C) 2024-2027 Free Software Foundation, Inc.
 
    This file is free software: you can redistribute it and/or modify
    it under the terms of the GNU Lesser General Public License as
@@ -19,5 +19,5 @@
 #include <stdbit.h>
 
 #if 1500 <= _MSC_VER && (defined _M_IX86 || defined _M_X64)
-signed char __gl_stdbit_popcount_support;
+signed char _gl_stdbit_popcount_support;
 #endif

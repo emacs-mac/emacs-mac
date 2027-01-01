@@ -1,6 +1,6 @@
 ### @configure_input@
 
-## Copyright (C) 2012-2026 Free Software Foundation, Inc.
+## Copyright (C) 2012-2027 Free Software Foundation, Inc.
 
 ## This file is part of GNU Emacs.
 
@@ -67,9 +67,7 @@ ${ns_appbindir}/Emacs: ${ns_appdir} ${ns_check_file} ../src/emacs${EXEEXT}
 	${MKDIR_P} ${ns_appbindir}
 	cp -f ../src/emacs${EXEEXT} $@
 
-.PHONY: FORCE
-
-../src/emacs${EXEEXT}: FORCE
+../src/emacs${EXEEXT}:
 	${MAKE} -C ../src $(notdir $@)
 
 # create a fake installation pointing back to the source tree

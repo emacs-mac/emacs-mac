@@ -1,6 +1,6 @@
 ;;; help-fns.el --- Complex help functions -*- lexical-binding: t -*-
 
-;; Copyright (C) 1985-1986, 1993-1994, 1998-2026 Free Software
+;; Copyright (C) 1985-1986, 1993-1994, 1998-2027 Free Software
 ;; Foundation, Inc.
 
 ;; Maintainer: emacs-devel@gnu.org
@@ -2007,9 +2007,7 @@ current buffer and the selected frame, respectively."
                 (doc (cdr (cadr docs))))  ;Doc to add at BOB.
             (when doc
               (insert doc)
-              (delete-region (point)
-                             (progn (skip-chars-backward " \t\n") (point)))
-              (insert "\n\n" (make-separator-line) "\n")
+              (insert "\n" (make-separator-line))
               (when name
                 (insert (symbol-name symbol)
                         " is also a " name "." "\n\n"))))

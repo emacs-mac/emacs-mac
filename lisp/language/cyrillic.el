@@ -1,6 +1,6 @@
 ;;; cyrillic.el --- support for Cyrillic -*- coding: utf-8; lexical-binding: t; -*-
 
-;; Copyright (C) 1997-1998, 2001-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1997-1998, 2001-2027 Free Software Foundation, Inc.
 ;; Copyright (C) 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2003, 2004,
 ;;   2005, 2006, 2007, 2008, 2009, 2010, 2011
 ;;   National Institute of Advanced Industrial Science and Technology (AIST)
@@ -254,6 +254,14 @@ Support for Russian using koi8-r and the russian-computer input method.")
 		        (sample-text . "Mongolian (монгол хэл)	Сайн байна уу?")
 	                (documentation
 		         . "Support for Mongolian language with Cyrillic alphabet."))
+ '("Cyrillic"))
+
+(set-language-info-alist
+ "Kyrgyz" '((coding-system utf-8)
+            (coding-priority utf-8)
+            (input-method . "cyrillic-kyrgyz")
+            (sample-text . "Kyrgyz (кыргызча)	Саламатсыңарбы? / Кутман күн")
+            (documentation . "Support for the Kyrgyz alphabet."))
  '("Cyrillic"))
 
 (provide 'cyrillic)

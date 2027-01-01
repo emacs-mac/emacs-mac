@@ -1,6 +1,6 @@
 ;;; gnus-icalendar.el --- reply to iCalendar meeting requests  -*- lexical-binding:t -*-
 
-;; Copyright (C) 2013-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2013-2027 Free Software Foundation, Inc.
 
 ;; Author: Jan Tatarik <Jan.Tatarik@gmail.com>
 ;; Keywords: mail, icalendar, org
@@ -200,6 +200,7 @@ recipient."
           (ical:description :value description)
           (ical:dtstart :value dtstart)
           (ical:dtend :value dtend)
+          (ical:duration :value duration)
           (ical:location :value location)
           (ical:rrule :value rrule)
           (ical:uid :value uid))
@@ -223,7 +224,8 @@ recipient."
                 :location location
                 :recur rrule
                 :start-time (encode-time dtstart)
-                :end-time (encode-time dtend)
+                :end-time (encode-time
+                           (or dtend (decoded-time-add dtstart duration)))
                 :rsvp rsvp-p
                 :participation-type participation-type
                 :req-participants (car req/opt)

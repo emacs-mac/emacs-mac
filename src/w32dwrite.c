@@ -1,6 +1,6 @@
 /* Support for using DirectWrite on MS-Windows to draw text.  This
    allows for color fonts.
-   Copyright (C) 2024-2026 Free Software Foundation, Inc.
+   Copyright (C) 2024-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -562,9 +562,9 @@ static float config_gamma = -1.0f;
 static void
 release_com (IUnknown **i)
 {
-  if ( *i )
+  if (*i)
     {
-      ((IUnknown *) (*i))->lpVtbl->Release (*i);
+      (*i)->lpVtbl->Release (*i);
       *i = NULL;
     }
 }

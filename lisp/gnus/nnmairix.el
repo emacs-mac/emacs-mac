@@ -1,6 +1,6 @@
 ;;; nnmairix.el --- Mairix back end for Gnus, the Emacs newsreader  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2007-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2007-2027 Free Software Foundation, Inc.
 
 ;; Author: David Engster <deng@randomsample.de>
 ;; Keywords: mail searching
@@ -1903,7 +1903,7 @@ If WITHVALUES is t, query is based on current article."
                    (cadr flag)
                  (if (string= "no" temp)
                      (concat "-" (cadr flag)))))
-	     '(("seen" "s") ("replied" "r") ("flagged" "f")) ""))
+	     '(("seen" "s") ("replied" "r") ("flagged" "f"))))
       (when (not (zerop (length flag)))
 	(push (concat "F:" flag) query)))
     ;; return query string

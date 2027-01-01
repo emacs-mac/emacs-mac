@@ -1,6 +1,6 @@
 ;;; latexenc.el --- guess correct coding system in LaTeX files -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2005-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2005-2027 Free Software Foundation, Inc.
 
 ;; Author: Arne Jørgensen <arne@arnested.dk>
 ;; Keywords: mule, coding system, latex
@@ -160,6 +160,9 @@ coding system names is determined from `latex-inputenc-coding-alist'."
                                      (stringp TeX-master)
                                      TeX-master)
                                 (bound-and-true-p tex-main-file)))))
+                ;; Decode the main file name, assuming it's in UTF-8.
+                (if (stringp file)
+                    (setq file (decode-coding-string file 'utf-8)))
                 (dolist (ext `("" ,(if (boundp 'TeX-default-extension)
                                        (concat "." TeX-default-extension)
                                      "")

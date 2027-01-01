@@ -1,6 +1,6 @@
 ;;; rx.el --- S-exp notation for regexps            -*- lexical-binding: t -*-
 
-;; Copyright (C) 2001-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2001-2027 Free Software Foundation, Inc.
 
 ;; This file is part of GNU Emacs.
 
@@ -295,7 +295,7 @@ Left-fold the list L, starting with X, by the binary function F."
 ;;  (or "a" (seq "ab" (seq "c" "d") "")) -> (or "a" "abcd")
 
 ;; FIXME: Since `rx--normalize-char-pattern' recurses through `or', `not' and
-;; `intersection', we may end up normalising subtrees multiple times
+;; `intersection', we may end up normalizing subtrees multiple times
 ;; which wastes time (but should be idempotent).
 ;; One way to avoid this is to aggressively normalize the entire tree
 ;; before translating anything at all, but we must then recurse through
@@ -1556,7 +1556,7 @@ BINDSPEC is on the form (NAME [ARGLIST] DEFINITION)."
 (defmacro rx-let-eval (bindings &rest body)
   "Evaluate BODY with local BINDINGS for `rx-to-string'.
 BINDINGS, after evaluation, is a list of definitions each on the form
-(NAME [(ARGS...)] RX), in effect for calls to `rx-to-string'
+\(NAME [(ARGS...)] RX), in effect for calls to `rx-to-string'
 in BODY.
 
 For bindings without an ARGS list, NAME is defined as an alias

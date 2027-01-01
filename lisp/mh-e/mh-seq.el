@@ -1,6 +1,6 @@
 ;;; mh-seq.el --- MH-E sequences support  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1993, 1995, 2001-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1993, 1995, 2001-2027 Free Software Foundation, Inc.
 
 ;; Author: Bill Wohler <wohler@newt.com>
 ;; Keywords: mail
@@ -696,7 +696,7 @@ completion is over."
                          (aref string (1- (length string)))))
          (last-word (cond ((null last-char) "")
                           ((memq last-char '(?  ?- ?:)) "")
-                          (t (car (last (split-string string "[ -:]+"))))))
+                          (t (car (last (split-string string "[ :-]+"))))))
          (prefix (substring string 0 (- (length string) (length last-word)))))
     (cond ((eq flag nil)
            (let ((res (try-completion last-word candidates predicate)))

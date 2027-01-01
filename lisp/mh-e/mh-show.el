@@ -1,6 +1,6 @@
 ;;; mh-show.el --- MH-Show mode  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1993, 1995, 1997, 2000-2026 Free Software Foundation,
+;; Copyright (C) 1993, 1995, 1997, 2000-2027 Free Software Foundation,
 ;; Inc.
 
 ;; Author: Bill Wohler <wohler@newt.com>
@@ -800,8 +800,8 @@ operation."
                   "\\(" cite-chars "[ \t]*\\)\\)+"
                   "\\(.*\\)")
          (beginning-of-line) (end-of-line)
-         (2 font-lock-constant-face nil t)
-         (4 font-lock-comment-face nil t))))))
+         (2 'font-lock-constant-face nil t)
+         (4 'font-lock-comment-face nil t))))))
   "Additional expressions to highlight in MH-Show buffers.")
 
 ;;;###mh-autoload

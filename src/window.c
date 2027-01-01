@@ -1,6 +1,6 @@
 /* Window creation, deletion and examination for GNU Emacs.
    Does not include redisplay.
-   Copyright (C) 1985-1987, 1993-1998, 2000-2026 Free Software
+   Copyright (C) 1985-1987, 1993-1998, 2000-2027 Free Software
    Foundation, Inc.
 
 This file is part of GNU Emacs.
@@ -119,6 +119,7 @@ static int window_scroll_pixel_based_preserve_y;
 /* Same for window_scroll_line_based.  */
 static EMACS_INT window_scroll_preserve_hpos;
 static EMACS_INT window_scroll_preserve_vpos;
+static EMACS_INT window_scroll_preserve_hscroll;
 
 static void
 CHECK_WINDOW_CONFIGURATION (Lisp_Object x)
@@ -2328,7 +2329,7 @@ The return value is a list of elements (BUFFER WINDOW-START POS),
 where BUFFER is a buffer, WINDOW-START is the start position of the
 window for that buffer, and POS is a window-specific point value.
 
-In rare ocasions BUFFER may have been already killed.  It's therefore
+In rare occasions BUFFER may have been already killed.  It's therefore
 advisable to always check the return value for the occurrence of dead
 buffers before using it.  */)
   (Lisp_Object window)
@@ -3412,16 +3413,16 @@ window_discard_buffer_from_window (Lisp_Object buffer, Lisp_Object window, bool 
     {
       Lisp_Object quit_restore = window_parameter (w, Qquit_restore);
       Lisp_Object quit_restore_prev = window_parameter (w, Qquit_restore_prev);
-      Lisp_Object quad;
+      Lisp_Object quint;
 
       if (EQ (buffer, Fnth (make_fixnum (3), quit_restore_prev))
-	  || (CONSP (quad = Fcar (Fcdr (quit_restore_prev)))
-	      && EQ (Fcar (quad), buffer)))
+	  || (CONSP (quint = Fcar (Fcdr (quit_restore_prev)))
+	      && EQ (Fcar (quint), buffer)))
 	Fset_window_parameter (window, Qquit_restore_prev, Qnil);
 
       if (EQ (buffer, Fnth (make_fixnum (3), quit_restore))
-	  || (CONSP (quad = Fcar (Fcdr (quit_restore)))
-	      && EQ (Fcar (quad), buffer)))
+	  || (CONSP (quint = Fcar (Fcdr (quit_restore)))
+	      && EQ (Fcar (quint), buffer)))
 	{
 	  Fset_window_parameter (window, Qquit_restore,
 				 window_parameter (w, Qquit_restore_prev));
@@ -5711,6 +5712,13 @@ Signal an error when WINDOW is the only window on its frame.  */)
        level.  */
     error ("Attempt to delete sole window of parent");
 
+  /* If WINDOW is live, record its buffer in its list of previous
+     buffers: If WINDOW is part of a window configuration that
+     eventually gets resurrected via 'set-window-configuration', this
+     lets the user switch back to that buffer (Bug#82301).  */
+  if (WINDOW_LIVE_P (window))
+    calln (Qrecord_window_buffer, window);
+
   p = XWINDOW (parent);
   horflag = WINDOW_HORIZONTAL_COMBINATION_P (p);
 
@@ -6821,11 +6829,26 @@ window_scroll_line_based (Lisp_Object window, int n, bool whole, bool noerror)
 	  || NILP (Fget (KVAR (current_kboard, Vlast_command), Qscroll_command)))
 	{
 	  struct position posit
-	    = *compute_motion (startpos, startbyte, 0, 0, false,
+	    = *compute_motion (startpos, startbyte, 0, -w->hscroll, false,
 			       PT, ht, 0, -1, w->hscroll, 0, w);
+	  struct buffer *b = XBUFFER (w->contents);
+	  struct frame *f = XFRAME (WINDOW_FRAME (w));
+	  bool lines_truncated
+	    = (!NILP (BVAR (b, truncate_lines))
+	       || (w->total_cols < FRAME_COLS (f)
+		   && ((FIXNUMP (Vtruncate_partial_width_windows)
+			&& (XFIXNAT (Vtruncate_partial_width_windows)
+			    > w->total_cols))
+		       || !NILP (Vtruncate_partial_width_windows))));
+	  bool lines_truncated_on_left = lines_truncated && w->hscroll > 0;
 
 	  window_scroll_preserve_vpos = posit.vpos;
-	  window_scroll_preserve_hpos = posit.hpos + w->hscroll;
+	  window_scroll_preserve_hpos = posit.hpos;
+	  window_scroll_preserve_hscroll = w->hscroll;
+	  /* compute_motion reports HPOS relative to the left truncation
+	     glyph, if there is one, but only if VPOS > 0.  */
+	  if (lines_truncated_on_left && posit.vpos > 0)
+	    window_scroll_preserve_hpos--;
 	}
 
       original_pos = Fcons (make_fixnum (window_scroll_preserve_hpos),
@@ -6875,6 +6898,7 @@ window_scroll_line_based (Lisp_Object window, int n, bool whole, bool noerror)
 	  && (whole || !EQ (Vscroll_preserve_screen_position, Qt)))
 	{
 	  SET_PT_BOTH (pos, pos_byte);
+	  set_window_hscroll (w, window_scroll_preserve_hscroll);
 	  Fvertical_motion (original_pos, window, Qnil);
 	}
       /* If we scrolled forward, put point enough lines down
@@ -6905,6 +6929,7 @@ window_scroll_line_based (Lisp_Object window, int n, bool whole, bool noerror)
 	      else if (window_scroll_preserve_vpos
 		       >= w->total_lines - this_scroll_margin)
 		nlines = w->total_lines - this_scroll_margin - 1;
+	      set_window_hscroll (w, window_scroll_preserve_hscroll);
 	      Fvertical_motion (Fcons (make_fixnum (window_scroll_preserve_hpos),
 				       make_fixnum (nlines)), window, Qnil);
 	    }
@@ -6940,6 +6965,7 @@ window_scroll_line_based (Lisp_Object window, int n, bool whole, bool noerror)
 		  else if (window_scroll_preserve_vpos
 			   >= ht - this_scroll_margin)
 		    nlines = ht - this_scroll_margin - 1;
+		  set_window_hscroll (w, window_scroll_preserve_hscroll);
 		  Fvertical_motion (Fcons (make_fixnum (window_scroll_preserve_hpos),
 					   make_fixnum (nlines)), window, Qnil);
 		}
@@ -7632,7 +7658,7 @@ struct saved_window
   Lisp_Object scroll_bar_height, horizontal_scroll_bar_type;
   Lisp_Object scroll_bars_persistent, dedicated;
   Lisp_Object combination_limit, window_parameters;
-};
+} GCALIGNED_STRUCT;
 
 #define SAVED_WINDOW_N(swv,n) \
   ((struct saved_window *) (XVECTOR ((swv)->contents[(n)])))
@@ -8029,7 +8055,16 @@ the return value is nil.  Otherwise the value is t.  */)
       if (NILP (data->focus_frame)
 	  || (FRAMEP (data->focus_frame)
 	      && FRAME_LIVE_P (XFRAME (data->focus_frame))))
-	Fredirect_frame_focus (frame, data->focus_frame);
+	{
+	  Lisp_Object frame_focus_frame = f->focus_frame;
+
+	  Fredirect_frame_focus (frame, data->focus_frame);
+
+	  if (EQ (focus_follows_mouse, Qauto_raise)
+	      && NILP (data->focus_frame)
+	      && EQ (selected_frame, frame_focus_frame))
+	    calln (Qselect_frame_set_input_focus, frame, Qnil);
+	}
 
       /* Now, free glyph matrices in windows that were not reused.  */
       for (i = 0; i < n_leaf_windows; i++)
@@ -8117,6 +8152,26 @@ restore_window_configuration (Lisp_Object configuration)
     Fset_window_configuration (configuration, Qnil, Qnil);
 }
 
+void
+restore_focus_frame (Lisp_Object frame_and_focus_frame)
+{
+  Lisp_Object frame = Fcar (frame_and_focus_frame);
+  Lisp_Object focus_frame = Fcdr (frame_and_focus_frame);
+
+  if (FRAMEP (frame) && FRAME_LIVE_P (XFRAME (frame))
+      && (NILP (focus_frame)
+	  || (FRAMEP (focus_frame) && FRAME_LIVE_P (XFRAME (focus_frame)))))
+    {
+      Lisp_Object frame_focus_frame = XFRAME (frame)->focus_frame;
+
+      Fredirect_frame_focus (frame, focus_frame);
+
+      if (EQ (focus_follows_mouse, Qauto_raise)
+	  && NILP (focus_frame)
+	  && EQ (selected_frame, frame_focus_frame))
+	calln (Qselect_frame_set_input_focus, frame, Qnil);
+    }
+}
 
 /* If WINDOW is an internal window, recursively delete all child windows
    reachable via the next and contents slots of WINDOW.  Otherwise setup
@@ -9160,6 +9215,7 @@ static void init_window_once_for_pdumper (void)
   window_scroll_pixel_based_preserve_y = -1;
   window_scroll_preserve_hpos = -1;
   window_scroll_preserve_vpos = -1;
+  window_scroll_preserve_hscroll = -1;
   PDUMPER_IGNORE (sequence_number);
 
   PDUMPER_RESET_LV (minibuf_window, Qnil);

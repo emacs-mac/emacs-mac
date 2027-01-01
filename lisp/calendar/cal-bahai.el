@@ -1,6 +1,6 @@
 ;;; cal-bahai.el --- calendar functions for the Bahá’í calendar.  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2001-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2001-2027 Free Software Foundation, Inc.
 
 ;; Author: John Wiegley <johnw@gnu.org>
 ;; Keywords: calendar
@@ -343,7 +343,7 @@ Defaults to today's date if DATE is not given."
              (month (number-to-string m))
              dayname)
           ;; Can't call calendar-date-string because of monthname oddity.
-          (mapconcat #'eval calendar-date-display-form ""))))))
+          (mapconcat #'eval calendar-date-display-form))))))
 
 ;;;###cal-autoload
 (defun calendar-bahai-print-date ()

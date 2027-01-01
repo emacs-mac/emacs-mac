@@ -1,6 +1,6 @@
 ;;; strokes.el --- control Emacs through mouse strokes  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1997, 2000-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1997, 2000-2027 Free Software Foundation, Inc.
 
 ;; Author: David Bakhash <cadet@alum.mit.edu>
 ;; Maintainer: emacs-devel@gnu.org
@@ -1060,9 +1060,9 @@ This is based on the last time `strokes-window-configuration' was updated."
 	       (set-window-buffer current-window strokes-buffer-name)
 	       (delete-other-windows)
 	       (fundamental-mode)
-	       (auto-save-mode 0)
-	       (font-lock-mode 0)
-	       (abbrev-mode 0)
+	       (auto-save-mode -1)
+	       (font-lock-mode -1)
+	       (abbrev-mode -1)
 	       (buffer-disable-undo (current-buffer))
 	       (setq truncate-lines nil)
 	       (strokes-fill-current-buffer-with-whitespace)

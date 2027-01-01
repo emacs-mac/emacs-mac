@@ -1,6 +1,6 @@
 /* Low-level bidirectional buffer/string-scanning functions for GNU Emacs.
 
-Copyright (C) 2000-2001, 2004-2005, 2009-2026 Free Software Foundation,
+Copyright (C) 2000-2001, 2004-2005, 2009-2027 Free Software Foundation,
 Inc.
 
 Author: Eli Zaretskii <eliz@gnu.org>
@@ -1600,8 +1600,13 @@ bidi_find_paragraph_start (ptrdiff_t pos, ptrdiff_t pos_byte)
       dec_both (&pos, &pos_byte);
       if (bpc && region_cache_backward (cache_buffer, bpc, pos, &next))
 	{
+	  if (next < BEGV)
+	    next = BEGV;
 	  pos = next, pos_byte = CHAR_TO_BYTE (pos);
-	  break;
+	  if (pos_byte == BEGV_BYTE
+	      || fast_looking_at (re, pos, pos_byte,
+				  limit, limit_byte, Qnil) >= 0)
+	    break;
 	}
       else
 	pos = find_newline_no_quit (pos, pos_byte, -1, &pos_byte);

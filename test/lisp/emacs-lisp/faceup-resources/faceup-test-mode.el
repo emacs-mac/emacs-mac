@@ -1,6 +1,6 @@
 ;;; faceup-test-mode.el --- Dummy major mode for testing `faceup'.  -*- lexical-binding:t -*-
 
-;; Copyright (C) 2014-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2014-2027 Free Software Foundation, Inc.
 
 ;; Author: Anders Lindgren
 ;; Keywords: languages, faces
@@ -45,7 +45,7 @@
           (add-text-properties (match-beginning 0)
                                (match-end 0)
                                '(help-echo "Balloon tip: Fly smoothly!"))
-          font-lock-warning-face))))
+          'font-lock-warning-face))))
   "Highlight rules for `faceup-test-mode'.")
 
 (defun faceup-test-syntax-propertize (start end)

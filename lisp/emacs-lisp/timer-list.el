@@ -1,6 +1,6 @@
 ;;; timer-list.el --- list active timers in a buffer  -*- lexical-binding:t -*-
 
-;; Copyright (C) 2016-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2016-2027 Free Software Foundation, Inc.
 
 ;; Maintainer: emacs-devel@gnu.org
 ;; Package: emacs
@@ -49,10 +49,9 @@
                 (let ((time (timer--time timer)))
                   (format "%12s"
                           (format-seconds "%dd %hh %mm %z%,1ss"
-			                  (float-time
-			                   (if (timer--idle-delay timer)
-			                       time
-			                     (time-subtract time nil))))))
+					  (if (timer--idle-delay timer)
+					      time
+					    (time-subtract time nil)))))
                 'help-echo "Time until next invocation")
               ;; Repeat.
               ,(let ((repeat (timer--repeat-delay timer)))

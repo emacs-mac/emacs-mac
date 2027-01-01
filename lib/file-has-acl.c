@@ -1,6 +1,6 @@
 /* Test whether a file has a nontrivial ACL.  -*- coding: utf-8 -*-
 
-   Copyright (C) 2002-2003, 2005-2026 Free Software Foundation, Inc.
+   Copyright (C) 2002-2003, 2005-2027 Free Software Foundation, Inc.
 
    This program is free software: you can redistribute it and/or modify
    it under the terms of the GNU General Public License as published by
@@ -160,8 +160,8 @@ aclinfo_has_xattr (struct aclinfo const *ai, char const *xattr)
 static void
 get_aclinfo (int fd, char const *name, struct aclinfo *ai, int flags)
 {
-  ai->buf = ai->u.__gl_acl_ch;
-  ssize_t acl_alloc = sizeof ai->u.__gl_acl_ch;
+  ai->buf = ai->u._gl_acl_ch;
+  ssize_t acl_alloc = sizeof ai->u._gl_acl_ch;
 
   if (! (USE_ACL || flags & ACL_GET_SCONTEXT))
     ai->size = 0;
@@ -194,10 +194,10 @@ get_aclinfo (int fd, char const *name, struct aclinfo *ai, int flags)
           /* Grow allocation to at least 'size'.  Grow it by a nontrivial
              amount, to defend against denial of service by an adversary
              that fiddles with ACLs.  */
-          if (ai->buf != ai->u.__gl_acl_ch)
+          if (ai->buf != ai->u._gl_acl_ch)
             {
               free (ai->buf);
-              ai->buf = ai->u.__gl_acl_ch;
+              ai->buf = ai->u._gl_acl_ch;
             }
           if (ckd_add (&acl_alloc, acl_alloc, acl_alloc >> 1))
             acl_alloc = SSIZE_MAX;
@@ -297,7 +297,7 @@ aclinfo_scontext_free (char *scontext)
 void
 aclinfo_free (struct aclinfo *ai)
 {
-  if (ai->buf != ai->u.__gl_acl_ch)
+  if (ai->buf != ai->u._gl_acl_ch)
     free (ai->buf);
   aclinfo_scontext_free (ai->scontext);
 }
@@ -510,7 +510,7 @@ fdfile_has_aclinfo (MAYBE_UNUSED int fd,
 
 #else /* !USE_LINUX_XATTR */
 
-  ai->buf = ai->u.__gl_acl_ch;
+  ai->buf = ai->u._gl_acl_ch;
   ai->size = -1;
   ai->u.err = ENOTSUP;
   ai->scontext = (char *) UNKNOWN_SECURITY_CONTEXT;
@@ -972,13 +972,26 @@ fdfile_has_aclinfo (MAYBE_UNUSED int fd,
    and -1 (setting errno) on error.  Note callers can determine
    if ACLs are not supported as errno is set in that case also.
    SB must be set to the stat buffer of NAME,
-   obtained through stat() or lstat().  */
+   obtained through stat(), fstat(), or lstat().  */
 int
 file_has_acl (char const *name, struct stat const *sb)
 {
-  int flags = IFTODT (sb->st_mode);
+  int flags = 0;
+  /* Whether to set ACL_SYMLINK_FOLLOW, is tricky:
+     SB provenance | NAME type | S_ISLNK (SB->st_mode) | use ACL_SYMLINK_FOLLOW?
+     --------------+-----------+-----------------------+------------------------
+     stat, fstat   | !symlink  |       false           | does not matter
+     stat, fstat   | symlink   |       false           | yes
+     lstat         | !symlink  |       false           | does not matter
+     lstat         | symlink   |       true            | no
+     --------------+-----------+-----------------------+------------------------
+   */
+  if (!S_ISLNK (sb->st_mode))
+    flags |= ACL_SYMLINK_FOLLOW;
+  flags |= IFTODT (sb->st_mode);
   if (!S_ISDIR (sb->st_mode))
     flags |= _GL_DT_NOTDIR;
+
   struct aclinfo ai;
   int r = file_has_aclinfo (name, &ai, flags);
   aclinfo_free (&ai);

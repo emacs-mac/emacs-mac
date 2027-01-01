@@ -1,6 +1,6 @@
 ;;; erc-ibuffer.el --- ibuffer integration with ERC  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2002, 2004, 2006-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2002, 2004, 2006-2027 Free Software Foundation, Inc.
 
 ;; Author: Mario Lang <mlang@delysid.org>
 ;; Maintainer: Amin Bandali <bandali@gnu.org>, F. Jason Park <jp@neverwas.me>
@@ -181,7 +181,7 @@
   "Prefix keymap to use for ERC related limiting.")
 (define-prefix-command 'erc-ibuffer-limit-map)
 (define-key 'erc-ibuffer-limit-map (kbd "s") #'ibuffer-filter-by-erc-server)
-(define-key ibuffer-mode-map (kbd "/ \C-e") 'erc-ibuffer-limit-map)
+(define-key ibuffer-mode-map (kbd "/ C-e") 'erc-ibuffer-limit-map)
 
 (provide 'erc-ibuffer)
 

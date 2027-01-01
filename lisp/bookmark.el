@@ -1,6 +1,6 @@
 ;;; bookmark.el --- set bookmarks, maybe annotate them, jump to them later -*- lexical-binding: t -*-
 
-;; Copyright (C) 1993-1997, 2001-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1993-1997, 2001-2027 Free Software Foundation, Inc.
 
 ;; Author: Karl Fogel <kfogel@red-bean.com>
 ;; Created: July, 1993
@@ -1838,8 +1838,6 @@ unique numeric suffixes \"<2>\", \"<3>\", etc."
 
 ;;; Code supporting the dired-like bookmark list.
 ;; Prefix is "bookmark-bmenu" for "buffer-menu":
-
-(defvar bookmark-bmenu-hidden-bookmarks ())
 
 (defvar-keymap bookmark-bmenu-mode-map
   :doc "Keymap for `bookmark-bmenu-mode'."

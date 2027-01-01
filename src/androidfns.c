@@ -1,6 +1,6 @@
 /* Communication module for Android terminals.
 
-Copyright (C) 2023-2026 Free Software Foundation, Inc.
+Copyright (C) 2023-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -3191,6 +3191,19 @@ frame_parm_handler android_frame_parm_handlers[] =
   gui_set_no_special_glyphs,
   NULL,
   gui_set_borders_respect_alpha_background,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
   NULL,
 };
 

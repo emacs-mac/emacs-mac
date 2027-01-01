@@ -1,6 +1,6 @@
 ;;; callint-tests.el --- unit tests for callint.c    -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2018-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2018-2027 Free Software Foundation, Inc.
 
 ;; Author: Philipp Stephani <phst@google.com>
 
@@ -64,5 +64,14 @@
         (command-history ()))
     (should (= (call-interactively 'callint-test-int-args t) 3))
     (should (equal command-history '((callint-test-int-args 1 10 11))))))
+
+(ert-deftest test-many-interactive-args ()
+  "Test that `'call-interactively' does not crash due to bug#81110"
+  (dotimes (_ 10)
+    (let ((str (apply #'concat (make-list 4096 "pp\n"))))
+      (call-interactively (eval `(lambda (&rest args)
+                                   (interactive ,str)
+                                   (length args))
+                                t)))))
 
 ;;; callint-tests.el ends here

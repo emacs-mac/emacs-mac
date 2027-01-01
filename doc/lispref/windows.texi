@@ -1,6 +1,6 @@
 @c -*-texinfo-*-
 @c This is part of the GNU Emacs Lisp Reference Manual.
-@c Copyright (C) 1990--1995, 1998--1999, 2001--2026 Free Software
+@c Copyright (C) 1990--1995, 1998--1999, 2001--2027 Free Software
 @c Foundation, Inc.
 @c See the file elisp.texi for copying conditions.
 @node Windows
@@ -3137,6 +3137,9 @@ The variable @code{display-buffer-overriding-action}.
 The user option @code{display-buffer-alist}.
 
 @item
+The variable @code{display-buffer-default-alist}.
+
+@item
 The @var{action} argument.
 
 @item
@@ -3198,6 +3201,18 @@ treated with the highest priority by @code{display-buffer}.  The
 default value is an empty display action, i.e., @w{@code{(nil . nil)}}.
 @end defvar
 
+@defvar display-buffer-default-alist
+The value of this variable is an alist mapping conditions to display
+actions (@pxref{display-buffer-alist}).
+
+Lisp programs may let-bind this variable to specify conditional actions
+for wrapped @code{display-buffer} calls.  Users are not supposed to set
+this variable.  They should customize @code{display-buffer-alist}
+instead which has higher priority and, as a rule, is left alone by Lisp
+programs.
+@end defvar
+
+@anchor{display-buffer-alist}
 @defopt display-buffer-alist
 The value of this option is an alist mapping conditions to display
 actions.  Each condition is passed to @code{buffer-match-p}
@@ -3210,10 +3225,10 @@ use @code{derived-mode} or @code{major-mode} as condition,
 @code{display-buffer} is called before the major mode of the buffer is
 set.
 
-If the caller of @code{display-buffer} passes a category as a symbol
-in its @var{action} argument, then you can use the same category in
-@code{display-buffer-alist} to match buffers with different names,
-for example:
+If the caller of @code{display-buffer} passes a category as a symbol in
+its @var{action} argument, then you can use the same category in
+@code{display-buffer-alist} and @code{display-buffer-default-alist} to
+match buffers with different names, for example:
 
 @example
 @group
@@ -3231,10 +3246,10 @@ for example:
 @xref{Buffer List, @code{buffer-match-p}}.
 
 Regardless of the displayed buffer's name the caller defines a category
-as a symbol @code{comint}.  Then @code{display-buffer-alist} matches
-this category for all buffers displayed with the same category.
-This avoids the need to construct a complex regular expression
-that matches a buffer name.
+as a symbol @code{comint}.  Then @code{display-buffer-alist} and
+@code{display-buffer-default-alist} match this category for all buffers
+displayed with the same category.  This avoids the need to construct a
+complex regular expression that matches a buffer name.
 
 You can also match on the command now being executed.  This is useful
 when different commands display buffers with the same name, but you want
@@ -4084,13 +4099,15 @@ windows were selected afterwards within this command.
 @vindex category@r{, a buffer display action alist entry}
 @item category
 If the caller of @code{display-buffer} passes an alist entry
-@w{@code{(category . @var{symbol})}} in its @var{action} argument, then you
-can match the displayed buffer by using the same category symbol in the
-condition part of @code{display-buffer-alist} entries.  @xref{Buffer
-List, @code{buffer-match-p}}.  Thus, if a Lisp program uses a particular
+@w{@code{(category . @var{symbol})}} in its @var{action} argument, then
+you can match the displayed buffer by using the same category symbol in
+the condition part of @code{display-buffer-alist} and
+@code{display-buffer-default-alist} entries.  @xref{Buffer List,
+@code{buffer-match-p}}.  Thus, if a Lisp program uses a particular
 @var{symbol} as the category when calling @code{display-buffer}, users
 can customize how these buffers will be displayed by including such an
-entry in @code{display-buffer-alist}.
+entry in @code{display-buffer-alist}.  Programs can let-bind
+@code{display-buffer-default-alist} to achieve the same effect.
 
 @vindex tab-name@r{, a buffer display action alist entry}
 @item tab-name
@@ -4492,10 +4509,42 @@ displaying @file{*foo*} at the bottom of the frame.
 the window already showing @file{*foo*} since both functions supplied
 by the @var{action} argument try to reuse such a window first.
 
-   By setting the @var{action} argument, an application effectively
+   There are cases, however, where Lisp programs want to modify the
+default behavior of a @code{display-buffer} call hidden behind another
+function.  In those cases, setting the @var{action} argument is not an
+option.  Fortunately, the @code{display-buffer-default-alist} variable
+can be used to specify a list of conditional default actions.  Consider
+the following example:
+
+@example
+@group
+(defun foo (buffer)
+   (display-buffer
+    buffer
+    '((display-buffer-below-selected display-buffer-at-bottom))))
+
+(defun bar ()
+   (let ((display-buffer-default-alist
+         '(("\\*bar\\*" (display-buffer-pop-up-frame)))))
+     (foo (get-buffer-create "*bar*"))))
+
+(defun baz ()
+   (let ((display-buffer-default-alist
+         '(("\\*baz\\*" (display-buffer-same-window)))))
+     (foo (get-buffer-create "*baz*"))))
+@end group
+@end example
+
+   Here, @code{foo} calls @code{display-buffer} with a specific
+@var{action}.  Let-binding @code{display-buffer-default-alist} allows
+the functions @code{bar} and @code{baz} to specify their own action
+functions.
+
+   By setting the @var{action} argument and/or the
+@code{display-buffer-default-alist} variable, an application effectively
 overrules any customization of @code{display-buffer-base-action}.  Our
-user can now either accept the choice of the application, or redouble
-by customizing the option @code{display-buffer-alist} as follows:
+user can now either accept the choice of the application, or redouble by
+customizing the option @code{display-buffer-alist} as follows:
 
 @example
 @group

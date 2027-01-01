@@ -1,6 +1,6 @@
 /* Get permissions of a file.  -*- coding: utf-8 -*-
 
-   Copyright (C) 2002-2003, 2005-2026 Free Software Foundation, Inc.
+   Copyright (C) 2002-2003, 2005-2027 Free Software Foundation, Inc.
 
    This program is free software: you can redistribute it and/or modify
    it under the terms of the GNU General Public License as published by
@@ -30,7 +30,7 @@
    Return 0 if successful.  Return -1 and set errno upon failure.  */
 
 int
-get_permissions (const char *name, int desc, mode_t mode,
+get_permissions (_GL_UNUSED const char *name, _GL_UNUSED int desc, mode_t mode,
                  struct permission_context *ctx)
 {
   memset (ctx, 0, sizeof *ctx);

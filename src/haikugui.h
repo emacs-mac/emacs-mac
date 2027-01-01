@@ -1,5 +1,5 @@
 /* Haiku window system support
-   Copyright (C) 2021-2026 Free Software Foundation, Inc.
+   Copyright (C) 2021-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -35,6 +35,8 @@ struct haiku_rect
 };
 
 typedef void *haiku;
+
+#define WINDOW_HANDLE_UINTPTR(h) ((uintptr_t) (h))
 
 typedef haiku Emacs_Pixmap;
 typedef haiku Emacs_Window;

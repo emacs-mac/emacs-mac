@@ -1,4 +1,4 @@
-/* Copyright (C) 1995, 2001-2026 Free Software Foundation, Inc.
+/* Copyright (C) 1995, 2001-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -33,6 +33,17 @@ along with GNU Emacs.  If not, see <https://www.gnu.org/licenses/>.  */
 #ifdef select
 #undef select
 #define MUST_REDEF_SELECT
+#endif
+
+/* These are not defined by mingw.org's MinGW headers.  */
+#ifndef TCP_KEEPIDLE
+# define TCP_KEEPIDLE 3
+#endif
+#ifndef TCP_KEEPCNT
+# define TCP_KEEPCNT 16
+#endif
+#ifndef TCP_KEEPINTVL
+# define TCP_KEEPINTVL 17
 #endif
 
 /* avoid clashing with our version of FD_SET if already defined */

@@ -1,6 +1,6 @@
 /* Functions for creating and updating GTK widgets.
 
-Copyright (C) 2003-2026 Free Software Foundation, Inc.
+Copyright (C) 2003-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -316,7 +316,8 @@ xg_display_close (GdkDisplay *gdpy)
 
       /* Find another display.  */
       for (dpyinfo = x_display_list; dpyinfo; dpyinfo = dpyinfo->next)
-        if (dpyinfo->display != dpy)
+        /* Reject a display which has been marked dead (zeroed).  */
+        if (dpyinfo->display && dpyinfo->display != dpy)
           {
 	    gdpy_new = gdk_x11_lookup_xdisplay (dpyinfo->display);
 	    gdk_display_manager_set_default_display (gdk_display_manager_get (),
@@ -698,7 +699,7 @@ get_utf8_string (const char *str)
       if (ckd_mul (&alloc, nr_bad, 4)
 	  || ckd_add (&alloc, alloc, len + 1)
 	  || SIZE_MAX < alloc)
-	memory_full (SIZE_MAX);
+	memory_full_up ();
       up = utf8_str = xmalloc (alloc);
       p = (unsigned char *)str;
 
@@ -4382,7 +4383,7 @@ xg_store_widget_in_map (GtkWidget *w)
     {
       ptrdiff_t new_size;
       if (TYPE_MAXIMUM (Window) - ID_TO_WIDGET_INCR < id_to_widget.max_size)
-	memory_full (SIZE_MAX);
+	memory_full_up ();
 
       new_size = id_to_widget.max_size + ID_TO_WIDGET_INCR;
       id_to_widget.widgets = xnrealloc (id_to_widget.widgets,
@@ -5738,8 +5739,7 @@ xg_tool_item_stale_p (GtkWidget *wbutton, const char *stock_name,
       gpointer gold_img = g_object_get_data (G_OBJECT (wimage),
                                              XG_TOOL_BAR_IMAGE_DATA);
 #ifdef USE_CAIRO
-      void *old_img = (void *) gold_img;
-      if (old_img != img->cr_data)
+      if (gold_img != img->cr_data)
 	return 1;
 #else
       Pixmap old_img = (Pixmap) gold_img;
@@ -6106,7 +6106,7 @@ update_frame_tool_bar (struct frame *f)
               w = xg_get_image_for_pixmap (f, img, x->widget, NULL);
               g_object_set_data (G_OBJECT (w), XG_TOOL_BAR_IMAGE_DATA,
 #ifdef USE_CAIRO
-                                 (gpointer)img->cr_data
+				 img->cr_data
 #else
                                  (gpointer)img->pixmap
 #endif
@@ -6314,9 +6314,10 @@ xg_initialize (void)
 
 #ifndef HAVE_PGTK
 static void
-xg_add_virtual_mods (struct x_display_info *dpyinfo, GdkEventKey *key)
+xg_add_virtual_mods (struct x_display_info *dpyinfo, GdkEventKey *key,
+		     GdkModifierType consumed)
 {
-  guint modifiers = key->state;
+  guint modifiers = key->state & ~consumed;
 
   if (modifiers & dpyinfo->meta_mod_mask)
     {
@@ -6687,8 +6688,7 @@ xg_filter_key (struct frame *frame, XEvent *xkey)
 					   xg_event->key.group,
 					   &xg_event->key.keyval,
 					   NULL, NULL, &consumed);
-      xg_add_virtual_mods (dpyinfo, &xg_event->key);
-      xg_event->key.state &= ~consumed;
+      xg_add_virtual_mods (dpyinfo, &xg_event->key, consumed);
       xg_event->key.time = xkey->xkey.time;
 #if GTK_CHECK_VERSION (3, 6, 0)
       xg_event->key.is_modifier = gdk_x11_keymap_key_is_modifier (keymap,
@@ -6710,8 +6710,7 @@ xg_filter_key (struct frame *frame, XEvent *xkey)
 					   xg_event->key.group,
 					   &xg_event->key.keyval,
 					   NULL, NULL, &consumed);
-      xg_add_virtual_mods (dpyinfo, &xg_event->key);
-      xg_event->key.state &= ~consumed;
+      xg_add_virtual_mods (dpyinfo, &xg_event->key, consumed);
 #if GTK_CHECK_VERSION (3, 6, 0)
       xg_event->key.is_modifier = gdk_x11_keymap_key_is_modifier (keymap,
 								  xg_event->key.hardware_keycode);

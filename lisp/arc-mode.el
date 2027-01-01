@@ -1,6 +1,6 @@
 ;;; arc-mode.el --- simple editing of archives  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1995, 1997-1998, 2001-2026 Free Software Foundation,
+;; Copyright (C) 1995, 1997-1998, 2001-2027 Free Software Foundation,
 ;; Inc.
 
 ;; Author: Morten Welinder <terra@gnu.org>
@@ -889,8 +889,7 @@ when parsing the archive."
            help-echo "mouse-2: extract this file into a buffer")
          text)
         text))
-    files
-    ""))
+    files))
   (setq archive-file-list-end (point-marker)))
 
 (defun archive-alternate-display ()

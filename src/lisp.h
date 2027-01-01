@@ -1,6 +1,6 @@
 /* Fundamental definitions for GNU Emacs Lisp interpreter. -*- coding: utf-8 -*-
 
-Copyright (C) 1985-2026 Free Software Foundation, Inc.
+Copyright (C) 1985-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -25,6 +25,7 @@ along with GNU Emacs.  If not, see <https://www.gnu.org/licenses/>.  */
 #include <stdarg.h>
 #include <stdbit.h>
 #include <stdckdint.h>
+#include <stdcountof.h>
 #include <stddef.h>
 #include <string.h>
 #include <float.h>
@@ -70,13 +71,19 @@ INLINE_HEADER_BEGIN
 #define max(a, b) ((a) > (b) ? (a) : (b))
 #define min(a, b) ((a) < (b) ? (a) : (b))
 
-/* Number of elements in an array.  */
-#define ARRAYELTS(arr) (sizeof (arr) / sizeof (arr)[0])
-
 /* Number of bits in a Lisp_Object tag.  */
 DEFINE_GDB_SYMBOL_BEGIN (int, GCTYPEBITS)
 #define GCTYPEBITS 3
 DEFINE_GDB_SYMBOL_END (GCTYPEBITS)
+
+/* A count of the number of bits in a C integer.  */
+typedef unsigned char c_bit_width_t;
+#define C_BIT_WIDTH_MAX UCHAR_MAX
+/* Check that c_bit_width_t promotes to int, to avoid comparison confusion.  */
+static_assert (C_BIT_WIDTH_MAX <= INT_MAX);
+/* Check that no C integer is too wide.  */
+static_assert (INTMAX_WIDTH <= C_BIT_WIDTH_MAX
+	       && UINTMAX_WIDTH <= C_BIT_WIDTH_MAX);
 
 /* EMACS_INT - signed integer wide enough to hold an Emacs value
    EMACS_INT_WIDTH - width in bits of EMACS_INT
@@ -288,8 +295,9 @@ DEFINE_GDB_SYMBOL_END (VALMASK)
    If a struct is always GC-aligned (either by the GC, or via
    allocation in a containing union that has GCALIGNED_UNION_MEMBER)
    and does not contain a GC-aligned struct or union, putting
-   GCALIGNED_STRUCT after its closing '}' can help the compiler
-   generate better code.  Also, such structs should be added to the
+   GCALIGNED_STRUCT after its closing '}', though not required for correctness,
+   can help the compiler generate better code on some platforms.
+   Also, as these structs might be GC allocated, they should be added to the
    emacs_align_type union in alloc.c.
 
    Although these macros are reasonably portable, they are not
@@ -409,7 +417,7 @@ typedef EMACS_INT Lisp_Word;
 #define lisp_h_XHASH(a) XUFIXNUM_RAW (a)
 #if USE_LSB_TAG
 # define lisp_h_make_fixnum_wrap(n) \
-    XIL ((EMACS_INT) (((EMACS_UINT) (n) << INTTYPEBITS) + Lisp_Int0))
+    XIL ((EMACS_INT) (((EMACS_UINT) {(n)} << INTTYPEBITS) + Lisp_Int0))
 # if defined HAVE_STATEMENT_EXPRESSIONS && defined HAVE_TYPEOF
 #  define lisp_h_make_fixnum(n) \
      ({ typeof (+(n)) lisp_h_make_fixnum_n = n; \
@@ -747,10 +755,11 @@ INLINE void
 
 /* Extract A's pointer value, assuming A's Lisp type is TYPE and the
    extracted pointer's type is CTYPE *.  When !USE_LSB_TAG this simply
-   extracts A's low-order bits, as (uintptr_t) LISP_WORD_TAG (type) is
+   extracts A's low-order bits, as LISP_WORD_TAG (type) & UINTPTR_MAX is
    always zero then.  */
 #define XUNTAG(a, type, ctype) \
-  ((ctype *) ((uintptr_t) XLP (a) - (uintptr_t) LISP_WORD_TAG (type)))
+  ((ctype *) ((uintptr_t) XLP (a) \
+	      - (uintptr_t) {LISP_WORD_TAG (type) & UINTPTR_MAX}))
 
 /* A forwarding pointer to a value.  It uses a generic pointer to
    avoid alignment bugs that could occur if it used a pointer to a
@@ -1317,7 +1326,7 @@ EQ (Lisp_Object x, Lisp_Object y)
 {
   if (BASE_EQ (x, y))
     return true;
-  else if (!__builtin_expect (symbols_with_pos_enabled, false))
+  else if (likely (symbols_with_pos_enabled == false))
     return false;
   else
     return slow_eq (x, y);
@@ -1841,10 +1850,10 @@ enum
 #define BOOL_VECTOR_LENGTH_MAX \
   min (MOST_POSITIVE_FIXNUM, \
        ((INT_MULTIPLY_OVERFLOW (min (PTRDIFF_MAX, SIZE_MAX) - bool_header_size,\
-				(EMACS_INT) BOOL_VECTOR_BITS_PER_CHAR) \
+				(EMACS_INT) {BOOL_VECTOR_BITS_PER_CHAR}) \
 	 ? EMACS_INT_MAX \
 	 : ((min (PTRDIFF_MAX, SIZE_MAX) - bool_header_size) \
-	    * (EMACS_INT) BOOL_VECTOR_BITS_PER_CHAR)) \
+	    * (EMACS_INT) {BOOL_VECTOR_BITS_PER_CHAR}))	     \
 	- (BITS_PER_BITS_WORD - 1)))
 
 /* The number of data words and bytes in a bool vector with SIZE bits.  */
@@ -2404,9 +2413,12 @@ struct Lisp_Obarray
      their s.next field.  */
   Lisp_Object *buckets;
 
-  unsigned size_bits;  /* log2(size of buckets vector) */
-  unsigned count;      /* number of symbols in obarray */
-};
+  /* Number of symbols in obarray.  */
+  ptrdiff_t count;
+
+  /* log2 (size of buckets vector).  */
+  c_bit_width_t size_bits;
+} GCALIGNED_STRUCT;
 
 INLINE bool
 OBARRAYP (Lisp_Object a)
@@ -2437,7 +2449,7 @@ make_lisp_obarray (struct Lisp_Obarray *o)
 INLINE ptrdiff_t
 obarray_size (const struct Lisp_Obarray *o)
 {
-  return (ptrdiff_t)1 << o->size_bits;
+  return (ptrdiff_t) {1} << o->size_bits;
 }
 
 Lisp_Object check_obarray_slow (Lisp_Object);
@@ -2557,7 +2569,8 @@ typedef enum hash_table_weakness_t {
 
 /* The type of a hash table index, both for table indices and index
    (hash) indices.  It's signed and a subtype of ptrdiff_t.  */
-typedef int32_t hash_idx_t;
+typedef int_least32_t hash_idx_t;
+#define HASH_IDX_MAX INT_LEAST32_MAX
 
 struct Lisp_Hash_Table
 {
@@ -2619,14 +2632,16 @@ struct Lisp_Hash_Table
   hash_idx_t *next;
 
   /* Number of key/value entries in the table.  */
-  hash_idx_t count;
+  ptrdiff_t count;
+
+  /* Number of entries in the next and hash vectors.  */
+  ptrdiff_t table_size;
 
   /* Index of first free entry in free list, or -1 if none.  */
   hash_idx_t next_free;
 
-  hash_idx_t table_size;   /* Size of the next and hash vectors.  */
-
-  unsigned char index_bits;	/* log2 (size of the index vector).  */
+  /* log2 (size of index vector).  */
+  c_bit_width_t index_bits;
 
   /* Weakness of the table.  */
   ENUM_BF (hash_table_weakness_t) weakness : 3;
@@ -2715,7 +2730,7 @@ HASH_TABLE_SIZE (const struct Lisp_Hash_Table *h)
 INLINE ptrdiff_t
 hash_table_index_size (const struct Lisp_Hash_Table *h)
 {
-  return (ptrdiff_t)1 << h->index_bits;
+  return (ptrdiff_t) {1} << h->index_bits;
 }
 
 /* Hash value for KEY in hash table H.  */
@@ -3450,7 +3465,7 @@ enum maxargs
   };
 
 /* Call a function F that accepts many args, passing it ARRAY's elements.  */
-#define CALLMANY(f, array) (f) (ARRAYELTS (array), array)
+#define CALLMANY(f, array) (f) (countof (array), array)
 
 /* Call a function F that accepts many args, passing it the remaining args,
    E.g., 'return CALLN (Fformat, fmt, text);' is less error-prone than
@@ -4130,14 +4145,6 @@ integer_to_uintmax (Lisp_Object num, uintmax_t *n)
     }
 }
 
-/* Return floor (log2 (N)) as an int.  If N is zero, return -1.  */
-INLINE int
-elogb (unsigned long long int n)
-{
-  int width = stdc_bit_width (n);
-  return width - 1;
-}
-
 /* A modification count.  These are wide enough, and incremented
    rarely enough, so that they should never overflow a 60-bit counter
    in practice, and the code below assumes this so a compiler can
@@ -4151,8 +4158,8 @@ modiff_incr (modiff_count *a, ptrdiff_t len)
   /* Increase the counter more for a large modification and less for a
      small modification.  Increase it logarithmically to avoid
      increasing it too much.  */
-  static_assert (PTRDIFF_MAX <= ULLONG_MAX);
-  int incr = len == 0 ? 1 : elogb (len) + 1;
+  static_assert (PTRDIFF_MAX <= SIZE_MAX);
+  c_bit_width_t incr = len == 0 ? 1 : stdc_bit_width ((size_t) {len});
   bool modiff_overflow = ckd_add (a, a0, incr);
   eassert (!modiff_overflow && *a >> 30 >> 30 == 0);
   return a0;
@@ -4435,11 +4442,12 @@ extern void parse_str_as_multibyte (const unsigned char *, ptrdiff_t,
 extern intptr_t garbage_collection_inhibited;
 extern void malloc_warning (const char *);
 extern AVOID memory_full (size_t);
+extern AVOID memory_full_up (void);
 extern AVOID buffer_memory_full (ptrdiff_t);
 extern bool survives_gc_p (Lisp_Object);
 extern void mark_object (Lisp_Object);
 extern void mark_objects (Lisp_Object *, ptrdiff_t);
-#if defined REL_ALLOC && !defined SYSTEM_MALLOC
+#ifdef GMALLOC_REL_ALLOC
 extern void refill_memory_reserve (void);
 #endif
 extern void mark_c_stack (char const *, char const *);
@@ -4495,7 +4503,7 @@ extern Lisp_Object list5 (Lisp_Object, Lisp_Object, Lisp_Object, Lisp_Object,
 			  Lisp_Object);
 extern Lisp_Object listn (ptrdiff_t, Lisp_Object, ...);
 #define list(...) \
-  listn (ARRAYELTS (((Lisp_Object []) {__VA_ARGS__})), __VA_ARGS__)
+  listn (countof (((Lisp_Object []) {__VA_ARGS__})), __VA_ARGS__)
 
 enum gc_root_type
 {
@@ -4664,19 +4672,20 @@ extern void syms_of_alloc (void);
 extern struct buffer *allocate_buffer (void) ATTRIBUTE_RETURNS_NONNULL;
 extern int valid_lisp_object_p (Lisp_Object);
 
-void *hash_table_alloc_bytes (ptrdiff_t nbytes) ATTRIBUTE_MALLOC_SIZE ((1));
 void hash_table_free_bytes (void *p, ptrdiff_t nbytes);
+void *hash_table_alloc_bytes (ptrdiff_t nbytes)
+  ATTRIBUTE_MALLOC_SIZE ((1))
+  ATTRIBUTE_DEALLOC (hash_table_free_bytes, 1) ATTRIBUTE_RETURNS_NONNULL;
 
 /* Defined in gmalloc.c.  */
-#if !defined DOUG_LEA_MALLOC && !defined SYSTEM_MALLOC
+#ifdef GMALLOC_REL_ALLOC
 extern size_t __malloc_extra_blocks;
-#endif
-#if !HAVE_DECL_ALIGNED_ALLOC
-extern void *aligned_alloc (size_t, size_t) ATTRIBUTE_MALLOC_SIZE ((2));
-#endif
+extern void *aligned_alloc (size_t, size_t)
+  ATTRIBUTE_MALLOC_SIZE ((2)) ATTRIBUTE_DEALLOC_FREE;
 extern void malloc_enable_thread (void);
+#endif
 
-#ifdef REL_ALLOC
+#ifdef GMALLOC_REL_ALLOC
 /* Defined in ralloc.c.  */
 extern void *r_alloc (void **, size_t) ATTRIBUTE_ALLOC_SIZE ((2));
 extern void r_alloc_free (void **);
@@ -5291,7 +5300,8 @@ maybe_disable_address_randomization (int argc, char **argv)
 #endif
 extern int emacs_exec_file (char const *, char *const *, char *const *);
 extern void init_standard_fds (void);
-extern char *emacs_get_current_dir_name (void);
+extern char *emacs_get_current_dir_name (void)
+  ATTRIBUTE_MALLOC ATTRIBUTE_DEALLOC_FREE;
 extern int stuff_char (char c);
 extern void init_foreground_group (void);
 extern void sys_subshell (void);
@@ -5581,24 +5591,33 @@ extern char my_edata[];
 extern char my_endbss[];
 extern char *my_endbss_static;
 
+/* Defined in alloc.c.  */
+extern void xfree (void *);
 extern void *xmalloc (size_t)
-  ATTRIBUTE_MALLOC_SIZE ((1)) ATTRIBUTE_RETURNS_NONNULL;
+  ATTRIBUTE_MALLOC_SIZE ((1))
+  ATTRIBUTE_DEALLOC (xfree, 1) ATTRIBUTE_RETURNS_NONNULL;
 extern void *xzalloc (size_t)
-  ATTRIBUTE_MALLOC_SIZE ((1)) ATTRIBUTE_RETURNS_NONNULL;
+  ATTRIBUTE_MALLOC_SIZE ((1))
+  ATTRIBUTE_DEALLOC (xfree, 1) ATTRIBUTE_RETURNS_NONNULL;
+extern void *xcalloc (size_t, size_t)
+  ATTRIBUTE_MALLOC_SIZE ((1,2))
+  ATTRIBUTE_DEALLOC (xfree, 1) ATTRIBUTE_RETURNS_NONNULL;
 extern void *xrealloc (void *, size_t)
   ATTRIBUTE_ALLOC_SIZE ((2)) ATTRIBUTE_RETURNS_NONNULL;
-extern void xfree (void *);
 extern void *xnmalloc (ptrdiff_t, ptrdiff_t)
-  ATTRIBUTE_MALLOC_SIZE ((1,2)) ATTRIBUTE_RETURNS_NONNULL;
+  ATTRIBUTE_MALLOC_SIZE ((1,2))
+  ATTRIBUTE_DEALLOC (xfree, 1) ATTRIBUTE_RETURNS_NONNULL;
 extern void *xnrealloc (void *, ptrdiff_t, ptrdiff_t)
   ATTRIBUTE_ALLOC_SIZE ((2,3)) ATTRIBUTE_RETURNS_NONNULL;
 extern void *xpalloc (void *, ptrdiff_t *, ptrdiff_t, ptrdiff_t, ptrdiff_t)
   ATTRIBUTE_RETURNS_NONNULL;
 
 extern char *xstrdup (char const *)
-  ATTRIBUTE_MALLOC ATTRIBUTE_RETURNS_NONNULL;
+  ATTRIBUTE_MALLOC
+  ATTRIBUTE_DEALLOC (xfree, 1) ATTRIBUTE_RETURNS_NONNULL;
 extern char *xlispstrdup (Lisp_Object)
-  ATTRIBUTE_MALLOC ATTRIBUTE_RETURNS_NONNULL;
+  ATTRIBUTE_MALLOC
+  ATTRIBUTE_DEALLOC (xfree, 1) ATTRIBUTE_RETURNS_NONNULL;
 extern void dupstring (char **, char const *);
 
 /* Make DEST a copy of STRING's data.  Return a pointer to DEST's terminating
@@ -5658,12 +5677,13 @@ extern void init_system_name (void);
       systems to detect stack exhaustion and enlarge the stack as
       needed; this thus risks hitting a segfault where none should
       have happened.  (This problem is real in deeply-recursive cases,
-      but these do happen in Emacs, e.g. in regexp search or during GC.)  */
+      e.g., in regexp search or during GC.)  */
 
 enum MAX_ALLOCA { MAX_ALLOCA = 16 * 1024 };
 
 extern void *record_xmalloc (size_t)
-  ATTRIBUTE_ALLOC_SIZE ((1)) ATTRIBUTE_RETURNS_NONNULL;
+  ATTRIBUTE_MALLOC_SIZE ((1))
+  ATTRIBUTE_DEALLOC (xfree, 1) ATTRIBUTE_RETURNS_NONNULL;
 
 #define USE_SAFE_ALLOCA			\
   ptrdiff_t sa_avail = MAX_ALLOCA;	\
@@ -5747,31 +5767,22 @@ safe_free_unbind_to (specpdl_ref count, specpdl_ref sa_count, Lisp_Object val)
 # pragma GCC diagnostic ignored "-Wanalyzer-allocation-size"
 #endif
 
-/* Set BUF to point to an allocated array of NELT Lisp_Objects,
-   immediately followed by EXTRA spare bytes.  */
+/* Set BUF to point to an allocated array of NELT Lisp_Objects.  */
 
-#define SAFE_ALLOCA_LISP_EXTRA(buf, nelt, extra)	       \
+#define SAFE_ALLOCA_LISP(buf, nelt)			       \
   do {							       \
     ptrdiff_t alloca_nbytes;				       \
     if (ckd_mul (&alloca_nbytes, nelt, word_size)	       \
-	|| ckd_add (&alloca_nbytes, alloca_nbytes, extra)      \
 	|| SIZE_MAX < alloca_nbytes)			       \
-      memory_full (SIZE_MAX);				       \
+      memory_full_up ();				       \
     else if (alloca_nbytes <= sa_avail)			       \
       (buf) = AVAIL_ALLOCA (alloca_nbytes);		       \
     else						       \
       {							       \
-	/* Although only the first nelt words need clearing,   \
-	   typically EXTRA is 0 or small so just use xzalloc;  \
-	   this is simpler and often faster.  */	       \
 	(buf) = xzalloc (alloca_nbytes);		       \
 	record_unwind_protect_array (buf, nelt);	       \
       }							       \
   } while (false)
-
-/* Set BUF to point to an allocated array of NELT Lisp_Objects.  */
-
-#define SAFE_ALLOCA_LISP(buf, nelt) SAFE_ALLOCA_LISP_EXTRA (buf, nelt, 0)
 
 
 /* If USE_STACK_LISP_OBJECTS, define macros and functions that
@@ -5889,7 +5900,8 @@ enum { SMALL_LIST_LEN_MAX = 127 };
    set TAIL to the current cons.  If the loop exits normally,
    set TAIL to the terminating non-cons, typically nil.  The loop body
    should not modify the list’s top level structure other than by
-   perhaps deleting the current cons.  */
+   perhaps deleting the current cons.  In practice, this macro rarely
+   quits.  */
 
 #define FOR_EACH_TAIL(tail) \
   FOR_EACH_TAIL_INTERNAL (tail, circular_list (tail), true)
@@ -5903,16 +5915,17 @@ enum { SMALL_LIST_LEN_MAX = 127 };
 /* Iterator intended for use only within FOR_EACH_TAIL_INTERNAL.  */
 struct for_each_tail_internal
 {
+  /* The object we're comparing to.  */
   Lisp_Object tortoise;
-  intptr_t max, n;
-  unsigned short int q;
+  /* How many iterations of the algorithm have happened.  */
+  ptrdiff_t l;
 };
 
 /* Like FOR_EACH_TAIL (LIST), except evaluate CYCLE if a cycle is
    found, and check for quit if CHECK_QUIT.  This is an internal macro
    intended for use only by the above macros.
 
-   Use Brent’s teleporting tortoise-hare algorithm.  See:
+   Modifies Brent’s teleporting tortoise-hare algorithm.  See:
    Brent RP. BIT. 1980;20(2):176-184. doi:10.1007/BF01933190
    https://maths-people.anu.edu.au/~brent/pd/rpb051i.pdf
 
@@ -5927,20 +5940,35 @@ struct for_each_tail_internal
 		     FOR_EACH_TAIL_STEP_CYCLEP (tail, check_quit)	\
 		     ? (cycle) : (void) 0)
 
-#define FOR_EACH_TAIL_BASIC(tail, stepper)			\
-  for (struct for_each_tail_internal li = { tail, 2, 0, 2 };	\
-       CONSP (tail); stepper)
+#define FOR_EACH_TAIL_BASIC(tail, stepper)				\
+  for (struct for_each_tail_internal li = { tail, 0 };			\
+       CONSP (tail) || (likely (NILP (tail)), false);			\
+       stepper)
 
-/* Step TAIL and return whether a cycle has been detected.
-   If CHECK_QUIT then check for quit occasionally.  */
-#define FOR_EACH_TAIL_STEP_CYCLEP(tail, check_quit)		\
-  ((tail) = XCDR (tail),					\
-   ((--li.q != 0						\
-     || ((check_quit) ? maybe_quit () : (void) 0, 0 < --li.n)	\
-     || (li.q = li.n = li.max <<= 1, li.n >>= USHRT_WIDTH,	\
-	 li.tortoise = (tail), false))				\
-    && BASE_EQ (tail, li.tortoise)))
+/* How many iterations until we start advancing the tortoise, which is
+   necessary to detect lists which end in a cycle but whose initial
+   elements aren't part of the cycle.  Also, number of iterations until
+   we check for quits.  Must be a power of two.  */
 
+#define FOR_EACH_TAIL_THRESHOLD 4096
+
+static_assert (POWER_OF_2 (FOR_EACH_TAIL_THRESHOLD));
+
+/* Step TAIL and return whether a cycle has been detected.  If
+   CHECK_QUIT then check for quit occasionally.  We only check for quits
+   once every 4096 iterations, and we don't advance the tortoise until
+   that happens for the first time.
+
+   The C comma operator is used here to avoid statement expressions: the
+   expression evaluates to the value of BASE_EQ (tail, li.tortoise), but
+   has additional side effects, possibly exiting nonlocally.  */
+
+#define FOR_EACH_TAIL_STEP_CYCLEP(tail, check_quit)			\
+  ((tail) = XCDR (tail),						\
+   (! likely (!BASE_EQ (tail, li.tortoise))				\
+    || (! likely (((++li.l) & (FOR_EACH_TAIL_THRESHOLD-1)) != 0)	\
+	&& (((check_quit) ? maybe_quit () : (void) 0, false)		\
+	    || (POWER_OF_2 (li.l) && (li.tortoise = (tail), false))))))
 
 /* Do a `for' loop over alist values.  */
 

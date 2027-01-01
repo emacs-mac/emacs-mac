@@ -1,6 +1,6 @@
 ;;; vc-dispatcher.el --- generic command-dispatcher facility.  -*- lexical-binding: t -*-
 
-;; Copyright (C) 2008-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2008-2027 Free Software Foundation, Inc.
 
 ;; Author: FSF (see below for full credits)
 ;; Keywords: vc tools
@@ -223,10 +223,16 @@ Another is that undo information is not kept."
 
 (defvar vc-sentinel-movepoint)
 
+(defface vc-mode-line-busy-indicator
+  '((t :inherit mode-line-emphasis))
+  "Face for VC mode line indicator that a command is in progress."
+  :version "32.1"
+  :group 'mode-line-faces)
+
 (defun vc-set-mode-line-busy-indicator ()
   (setq mode-line-process
 	(concat " " (propertize "[waiting...]"
-                                'face 'mode-line-emphasis
+                                'face 'vc-mode-line-busy-indicator
                                 'help-echo
                                 "A command is in progress in this buffer"))))
 
@@ -676,7 +682,7 @@ Sets `compilation-error-regexp-alist' in accordance with the VC backend."
                   error-regexp-alist)))
   (run-mode-hooks 'vc-compilation-mode-hook))
 
-(declare-function vc-dir-refresh "vc-dir" ())
+(declare-function vc-dir-refresh "vc-dir" (&optional ok-if-already-running))
 
 (defun vc-set-async-update (process-buffer)
   "Set a `vc-exec-after' action appropriate to the current buffer.
@@ -700,7 +706,7 @@ If the current buffer visits a file, call `vc-refresh-state'."
               ;; Avoid interrupting the user with prompts to save
               ;; buffers.
               (let ((non-essential t))
-                (vc-dir-refresh))))
+                (vc-dir-refresh 'restart))))
             ((derived-mode-p 'dired-mode)
              (run-delayed
               (when (= (buffer-modified-tick buf) tick)

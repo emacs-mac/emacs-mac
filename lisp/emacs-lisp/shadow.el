@@ -1,6 +1,6 @@
 ;;; shadow.el --- locate Emacs Lisp file shadowings  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1995, 2001-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1995, 2001-2027 Free Software Foundation, Inc.
 
 ;; Author: Terry Jones <terry@santafe.edu>
 ;; Keywords: lisp
@@ -171,7 +171,7 @@ See the documentation for `list-load-path-shadows' for further information."
 	       (or (locate-library "simple")
 		   (file-name-as-directory
 		    (expand-file-name "../lisp" data-directory)))))
-     . (1 font-lock-warning-face)))
+     . (1 'font-lock-warning-face)))
   "Keywords to highlight in `load-path-shadows-mode'.")
 
 (define-derived-mode load-path-shadows-mode special-mode "LP-Shadows"

@@ -1,6 +1,6 @@
 ;;; dictionary.el --- Client for rfc2229 dictionary servers  -*- lexical-binding:t -*-
 
-;; Copyright (C) 2021-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2021-2027 Free Software Foundation, Inc.
 
 ;; Author: Torsten Hilbrich <torsten.hilbrich@gmx.net>
 ;; Keywords: interface, dictionary
@@ -1498,7 +1498,7 @@ active it will overwrite that mode for the current buffer."
 Internally it provides a default for the `dictionary-tooltip-mode'.
 It can be overwritten for each buffer using `dictionary-tooltip-mode'.
 
-Note: (global-dictionary-tooltip-mode 0) will not disable the mode
+Note: (global-dictionary-tooltip-mode -1) will not disable the mode
 any buffer where (dictionary-tooltip-mode 1) has been called."
   (interactive "P")
   (require 'tooltip)

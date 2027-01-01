@@ -1,6 +1,6 @@
 /* File IO for GNU Emacs.
 
-Copyright (C) 1985-1988, 1993-2026 Free Software Foundation, Inc.
+Copyright (C) 1985-1988, 1993-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -113,11 +113,11 @@ along with GNU Emacs.  If not, see <https://www.gnu.org/licenses/>.  */
 
 #include "commands.h"
 
-#if !defined HAVE_ANDROID || defined ANDROID_STUBIFY
-
 #ifdef HAVE_TREE_SITTER
 #include "treesit.h"
 #endif
+
+#if !defined HAVE_ANDROID || defined ANDROID_STUBIFY
 
 /* Type describing a file descriptor used by functions such as
    `insert-file-contents'.  */
@@ -1966,7 +1966,7 @@ get_homedir (void)
     {
       static char const *userenv[] = {"LOGNAME", "USER"};
       struct passwd *pw = NULL;
-      for (int i = 0; i < ARRAYELTS (userenv); i++)
+      for (int i = 0; i < countof (userenv); i++)
 	{
 	  char *user = egetenv (userenv[i]);
 	  if (user)
@@ -2390,7 +2390,9 @@ permissions.  */)
 	barf_or_query_if_file_exists (newname, true, "copy to it",
 				      FIXNUMP (ok_if_already_exists), false);
       already_exists = true;
-      ofd = emacs_open (SSDATA (encoded_newname), O_WRONLY | O_TRUNC, 0);
+      /* Do not use O_TRUNC here: if the output is also the input,
+	 that would empty it before we notice.  Truncate below.  */
+      ofd = emacs_open (SSDATA (encoded_newname), O_WRONLY, 0);
     }
   if (ofd < 0)
     report_file_error ("Opening output file", newname);
@@ -2405,6 +2407,8 @@ permissions.  */)
       if (st.st_dev == out_st.st_dev && st.st_ino == out_st.st_ino)
 	report_file_errno ("Input and output files are the same",
 			   list2 (file, newname), 0);
+      if (S_ISREG (out_st.st_mode) && ftruncate (ofd, 0) != 0)
+	report_file_error ("Truncating output file", newname);
     }
 
   maybe_quit ();
@@ -4414,7 +4418,7 @@ by calling `format-decode', which see.  */)
 		  Ferase_buffer ();
 		  bset_enable_multibyte_characters (buf, Qnil);
 
-		  insert_1_both ((char *) read_buf, nread, nread, 0, 0, 0);
+		  insert_1_both (read_buf, nread, nread, 0, 0, 0);
 		  TEMP_SET_PT_BOTH (BEG, BEG_BYTE);
 		  coding_system = calln (Vset_auto_coding_function,
 					 filename, make_fixnum (nread));
@@ -4714,7 +4718,7 @@ by calling `format-decode', which see.  */)
 	= ! NILP (BVAR (current_buffer, enable_multibyte_characters));
       Lisp_Object conversion_buffer;
 
-      conversion_buffer = code_conversion_save (1, multibyte);
+      conversion_buffer = code_conversion_save (multibyte);
 
       /* First read the whole file, performing code conversion into
 	 CONVERSION_BUFFER.  */
@@ -6590,6 +6594,19 @@ before any other event (mouse or keypress) is handled.  */)
 }
 
 
+static FILE *
+file_for_stream (Lisp_Object stream)
+{
+  if (EQ (stream, Qstdin))
+    return stdin;
+  else if (EQ (stream, Qstdout))
+    return stdout;
+  else if (EQ (stream, Qstderr))
+    return stderr;
+  else
+    xsignal2 (Qerror, build_string ("unsupported stream"), stream);
+}
+
 DEFUN ("set-binary-mode", Fset_binary_mode, Sset_binary_mode, 2, 2, 0,
        doc: /* Switch STREAM to binary I/O mode or text I/O mode.
 STREAM can be one of the symbols `stdin', `stdout', or `stderr'.
@@ -6611,18 +6628,9 @@ On Posix systems, this function always returns non-nil, and has no
 effect except for flushing STREAM's data.  */)
   (Lisp_Object stream, Lisp_Object mode)
 {
-  FILE *fp = NULL;
-  int binmode;
-
   CHECK_SYMBOL (stream);
-  if (EQ (stream, Qstdin))
-    fp = stdin;
-  else if (EQ (stream, Qstdout))
-    fp = stdout;
-  else if (EQ (stream, Qstderr))
-    fp = stderr;
-  else
-    xsignal2 (Qerror, build_string ("unsupported stream"), stream);
+  FILE *fp = file_for_stream (stream);
+  int binmode;
 
   binmode = NILP (mode) ? O_TEXT : O_BINARY;
   if (fp != stdin)
@@ -6630,6 +6638,22 @@ effect except for flushing STREAM's data.  */)
 
   return (set_binary_mode (fileno (fp), binmode) == O_BINARY) ? Qt : Qnil;
 }
+
+DEFUN ("file--close-stream", Ffile__close_stream,
+       Sfile__close_stream, 1, 1, 0,
+       doc: /* Close the standard STREAM of the Emacs process.
+STREAM can be one of the symbols `stdin', `stdout', or `stderr'.
+
+This function is primarily intended for testing process machinery within
+Emacs.  */)
+  (Lisp_Object stream)
+{
+  CHECK_SYMBOL (stream);
+  FILE *fp = file_for_stream (stream);
+  fclose (fp);
+  return Qnil;
+}
+
 
 #ifndef DOS_NT
 
@@ -7065,6 +7089,7 @@ This includes interactive calls to `delete-file' and
   defsubr (&Snext_read_file_uses_dialog_p);
 
   defsubr (&Sset_binary_mode);
+  defsubr (&Sfile__close_stream);
 
 #ifndef DOS_NT
   defsubr (&Sfile_system_info);

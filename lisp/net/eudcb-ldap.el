@@ -1,6 +1,6 @@
 ;;; eudcb-ldap.el --- Emacs Unified Directory Client - LDAP Backend  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1998-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1998-2027 Free Software Foundation, Inc.
 
 ;; Author: Oscar Figueiredo <oscar@cpe.fr>
 ;;         Pavel Janík <Pavel@Janik.cz>
@@ -187,7 +187,7 @@ attribute names are returned.  Default to `person'."
                         "*" ""))))))
     (format "(&%s)"
 	    (concat
-	     (mapconcat formatter (butlast query) "")
+	     (mapconcat formatter (butlast query))
 	     (funcall formatter (car (last query)) t)))))
 
 ;;}}}

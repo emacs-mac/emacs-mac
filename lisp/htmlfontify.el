@@ -1,6 +1,6 @@
 ;;; htmlfontify.el --- htmlize a buffer/source tree with optional hyperlinks -*- lexical-binding: t -*-
 
-;; Copyright (C) 2002-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2002-2027 Free Software Foundation, Inc.
 
 ;; Package: htmlfontify
 ;; Old-Version: 0.21
@@ -709,7 +709,7 @@ STYLE is the inline CSS stylesheet (or tag referring to an external sheet)."
 --> </script>
   </head>
   <body onload=\"stripe('index'); return true;\">\n"
-          (mapconcat #'hfy-html-quote (mapcar #'char-to-string file) "") style))
+          (mapconcat #'hfy-html-quote (mapcar #'char-to-string file)) style))
 
 (defun hfy-default-footer (_file)
   "Default value for `hfy-page-footer'.

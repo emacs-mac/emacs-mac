@@ -1,5 +1,5 @@
 @c This is part of the Emacs manual.
-@c Copyright (C) 1985--1987, 1993--1995, 1997, 1999--2026 Free Software
+@c Copyright (C) 1985--1987, 1993--1995, 1997, 1999--2027 Free Software
 @c Foundation, Inc.
 @c See file emacs.texi for copying conditions.
 @node Files
@@ -765,7 +765,8 @@ non-@code{nil} (the default is @code{t}), and renaming would change
 the file's owner or group, use copying.
 
 If you change @code{backup-by-copying-when-mismatch} to @code{nil},
-Emacs checks the numeric user-id of the file's owner and the numeric
+Emacs checks the numeric user-id of the file's owner and
+(on systems where files have a group) the numeric
 group-id of the file's group.  If either is
 no greater than @code{backup-by-copying-when-privileged-mismatch}, then it
 behaves as though @code{backup-by-copying-when-mismatch} is
@@ -1598,7 +1599,7 @@ which @file{/home/fsf} is normally accessed through a symbolic link
 named @file{/fsf}:
 
 @example
-(("\\`/home/fsf" . "/fsf"))
+(("\\`/home/fsf/" . "/fsf/"))
 @end example
 
 @node Directories
@@ -1938,6 +1939,13 @@ old source file in the manner of @kbd{C-x v ~}
 otherwise, jump to the new source file, either by visiting the work file
 or in the manner of @kbd{C-x v ~}.
 @end itemize
+
+@findex diff-goto-old-source
+@item f @r{(in read-only Diff mode buffers)}
+Like @kbd{C-c C-c}, but with @code{diff-jump-to-old-file} always
+non-@code{nil}: jump to the corresponding line of the old source file.
+If the source file is under version control, jump to the source code
+corresponding to one of the diff's old or new revisions as above.
 
 @findex diff-ediff-patch
 @item C-c C-e

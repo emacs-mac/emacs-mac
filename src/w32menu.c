@@ -1,5 +1,5 @@
 /* Menu support for GNU Emacs on the Microsoft Windows API.
-   Copyright (C) 1986, 1988, 1993-1994, 1996, 1998-1999, 2001-2026 Free
+   Copyright (C) 1986, 1988, 1993-1994, 1996, 1998-1999, 2001-2027 Free
    Software Foundation, Inc.
 
 This file is part of GNU Emacs.
@@ -1476,7 +1476,7 @@ add_menu_item (HMENU menu, widget_value *wv, HMENU item)
 	  strcpy (p, wv->key);
 	}
       else
-	out_string = (char *)wv->name;
+	out_string = wv->name;
 
       /* Quote any special characters within the menu item's text and
 	 key binding.  */

@@ -1,5 +1,5 @@
 /* Flags and parameters describing terminal's characteristics.
-   Copyright (C) 1985-1986, 2001-2026 Free Software Foundation, Inc.
+   Copyright (C) 1985-1986, 2001-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -36,6 +36,8 @@ struct tty_output
 
 enum { TERMCAP_BUFFER_SIZE = 4096 };
 
+enum { TTY_CARRYOVER_SIZE = 512 };
+
 /* Parameters that are shared between frames on the same tty device. */
 
 struct tty_display_info
@@ -56,7 +58,7 @@ struct tty_display_info
   /* Size of output buffer.  A value of zero means use the default of
      BUFIZE.  If non-zero, also minimize writes to the tty by avoiding
      calls to flush.  */
-  size_t output_buffer_size;
+  ptrdiff_t output_buffer_size;
 
   FILE *termscript;             /* If nonzero, send all terminal output
                                    characters to this stream also.  */
@@ -143,6 +145,7 @@ struct tty_display_info
   const char *TS_enter_underline_mode; /* "ue" -- end underlining.  */
   const char *TS_enter_strike_through_mode; /* "smxx" -- turn on strike-through
 					       mode.  */
+  const char *TS_enter_overline_mode; /* "Smol" -- turn on overline mode.  */
 
   /* "as"/"ae" -- start/end alternate character set.  Not really
      supported, yet.  */
@@ -233,6 +236,10 @@ struct tty_display_info
 
   /* Cost of setting the scroll window, measured in characters.  */
   int scroll_region_cost;
+
+  /* An incomplete Kitty Keyboard Protocol sequence.  */
+  unsigned char carryover[TTY_CARRYOVER_SIZE];
+  int carryover_len;
 };
 
 /* A chain of structures for all tty devices currently in use. */

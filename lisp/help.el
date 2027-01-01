@@ -1,6 +1,6 @@
 ;;; help.el --- help commands for Emacs  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1985-1986, 1993-1994, 1998-2026 Free Software
+;; Copyright (C) 1985-1986, 1993-1994, 1998-2027 Free Software
 ;; Foundation, Inc.
 
 ;; Maintainer: emacs-devel@gnu.org
@@ -256,6 +256,7 @@ the documentation of the command bound to that key sequence."
                             'action #'describe-symbol
                             'button-data (prop-match-value match)))))
 
+    (setq-local tab-line-exclude t)
     (help-mode)
 
     ;; Display the buffer at the bottom of the frame...
@@ -1264,13 +1265,13 @@ current buffer."
                              "\n"))
           (when (delq nil on-link)
             (insert "\n\nThose are influenced by `mouse-1-click-follows-link'"))
-          (insert "\n\nThey're all described below."))
+          (insert "\n\nThey're all described below.\n"))
         (pcase-dolist (`(,_seq ,brief-desc ,defn ,locus)
                        info-list)
           (when defn
             (when (> (length info-list) 1)
               (with-current-buffer standard-output
-                (insert "\n\n" (make-separator-line) "\n")))
+                (insert (make-separator-line))))
 
             (insert brief-desc)
             (when locus

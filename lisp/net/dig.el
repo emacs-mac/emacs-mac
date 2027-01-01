@@ -1,6 +1,6 @@
 ;;; dig.el --- Domain Name System dig interface  -*- lexical-binding:t -*-
 
-;; Copyright (C) 2000-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2000-2027 Free Software Foundation, Inc.
 
 ;; Author: Simon Josefsson <simon@josefsson.org>
 ;; Keywords: DNS BIND dig comm
@@ -52,10 +52,10 @@ If nil, use system defaults."
 		 string))
 
 (defcustom dig-font-lock-keywords
-  '(("^;; [A-Z]+ SECTION:" 0 font-lock-keyword-face)
-    ("^;;.*" 0 font-lock-comment-face)
-    ("^; <<>>.*" 0 font-lock-type-face)
-    ("^;.*" 0 font-lock-function-name-face))
+  '(("^;; [A-Z]+ SECTION:" 0 'font-lock-keyword-face)
+    ("^;;.*" 0 'font-lock-comment-face)
+    ("^; <<>>.*" 0 'font-lock-type-face)
+    ("^;.*" 0 'font-lock-function-name-face))
   "Default expressions to highlight in dig mode."
   :type 'sexp)
 

@@ -1,6 +1,6 @@
 ;;; ielm.el --- interaction mode for Emacs Lisp  -*- lexical-binding: t -*-
 
-;; Copyright (C) 1994, 2001-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1994, 2001-2027 Free Software Foundation, Inc.
 
 ;; Author: David Smith <maa036@lancaster.ac.uk>
 ;; Maintainer: emacs-devel@gnu.org
@@ -203,8 +203,8 @@ This variable is buffer-local.")
 
 (defvar ielm-font-lock-keywords
   '(("\\(^\\*\\*\\*[^*]+\\*\\*\\*\\)\\(.*$\\)"
-     (1 font-lock-comment-face)
-     (2 font-lock-constant-face)))
+     (1 'font-lock-comment-face)
+     (2 'font-lock-constant-face)))
   "Additional expressions to highlight in IELM buffers.")
 
 ;;; Completion stuff

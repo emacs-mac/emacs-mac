@@ -100,7 +100,7 @@ This is the @cite{GNU Emacs Lisp Reference Manual}
 @end ifclear
 corresponding to Emacs version @value{EMACSVER}.
 
-Copyright @copyright{} 1990--1996, 1998--2026 Free Software Foundation,
+Copyright @copyright{} 1990--1996, 1998--2027 Free Software Foundation,
 Inc.
 
 @quotation
@@ -1454,6 +1454,7 @@ Processes
 * Misc Network::            Additional relevant functions for net connections.
 * Serial Ports::            Communicating with serial ports.
 * Byte Packing::            Using bindat to pack and unpack binary data.
+* UUIDs::                   Generating and converting UUIDs.
 
 Receiving Output from Processes
 
@@ -1576,6 +1577,7 @@ Images
 * Showing Images::          Convenient ways to display an image once
                               it is defined.
 * Multi-Frame Images::      Some images contain more than one frame.
+* Canvas Images::           Easily modifiable image with a pixel buffer.
 * Image Cache::             Internal mechanisms of image display.
 
 Buttons

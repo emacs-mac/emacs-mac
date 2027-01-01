@@ -1,6 +1,6 @@
 ;;; emacsbug.el --- command to report Emacs bugs to appropriate mailing list  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1985-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1985-2027 Free Software Foundation, Inc.
 
 ;; Author: K. Shane Hartman
 ;; Maintainer: emacs-devel@gnu.org
@@ -132,7 +132,9 @@ This requires either the macOS \"open\" command, or the freedesktop
                  (goto-char (point-min))
                  (if (re-search-forward (format "^%s\\s-*:\\s-+\\(.*\\)$" s)
                                         nil t)
-                     (setq os (concat os " " (match-string 1)))))))
+                     (setq os (concat os
+                                      (if os " ")
+                                      (match-string 1)))))))
            os))
         ((eq system-type 'windows-nt)
          (or report-emacs-bug--os-description

@@ -1,6 +1,6 @@
 ;;; project.el --- Operations on the current project  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2015-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2015-2027 Free Software Foundation, Inc.
 ;; Version: 0.12.0
 ;; Package-Requires: ((emacs "26.1") (xref "1.7.0"))
 
@@ -404,7 +404,7 @@ to find the list of ignores for each directory."
          ;; expanded and not left for the shell command
          ;; to interpret.
          (localdir (file-name-unquote (file-local-name (expand-file-name dir))))
-         (command (format "%s -H . %s -type f %s -print0"
+         (command (format "%s -L . %s -type f %s -print0"
                           find-program
                           (xref--find-ignores-arguments ignores "./")
                           (if files
@@ -1610,6 +1610,10 @@ The current buffer's `default-directory' is available as part of
 ;;;###autoload
 (defun project-vc-dir ()
   "Run VC-Dir in the current project's root."
+  ;; This is unfortunately inconsistent with `vc-dir' which calls
+  ;; `file-truename' on the directory.  But following symlink results in
+  ;; "mismatched" project for that buffer and any visited from it.  See
+  ;; <https://lists.gnu.org/archive/html/emacs-devel/2026-06/msg00196.html>.
   (interactive)
   (vc-dir (project-root (project-current t))))
 
@@ -2455,15 +2459,20 @@ from that map which will take priority over the global ones."
                     (key-binding (read-key-sequence
                                   (format prompt-format (project-root pr)))
                                  t)))
-         (root (project-root pr)))
+         (root (project-root pr))
+         (buffer (current-buffer)))
     (when command
-      (if (when (symbolp command)
-            (or (string-prefix-p "project-" (symbol-name command))
-                (get command 'project-aware)))
-          (let ((project-current-directory-override root))
-            (call-interactively command))
-        (let ((default-directory root))
-          (call-interactively command))))))
+      (unwind-protect
+          (progn
+            (setq-local project-current-directory-override root)
+            (if (when (symbolp command)
+                  (or (string-prefix-p "project-" (symbol-name command))
+                      (get command 'project-aware)))
+                (call-interactively command)
+              (let ((default-directory root))
+                (call-interactively command))))
+        (with-current-buffer buffer
+          (kill-local-variable 'project-current-directory-override))))))
 
 ;;;###autoload
 (defun project-prefix-or-any-command ()

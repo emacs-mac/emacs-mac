@@ -1,6 +1,6 @@
 ;;; crm.el --- read multiple strings with completion  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1985-1986, 1993-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1985-1986, 1993-2027 Free Software Foundation, Inc.
 
 ;; Author: Sen Nagata <sen@eccosys.com>
 ;; Keywords: completion, minibuffer, multiple elements
@@ -198,7 +198,7 @@ Otherwise, try to complete the minibuffer contents.
 This behaves like `minibuffer-complete-and-exit' (which see),
 adjusted for the presence of multiple elements."
   (interactive "P")
-  (when (completion--selected-candidate)
+  (when (completion-selected-candidate)
     (minibuffer-choose-completion t t))
   (let ((doexit (not no-exit)))
     (goto-char (minibuffer-prompt-end))

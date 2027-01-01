@@ -1,6 +1,6 @@
 ;;; lisp-tests.el --- Test Lisp editing commands     -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2013-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2013-2027 Free Software Foundation, Inc.
 
 ;; Author: Aaron S. Hawley <aaron.s.hawley@gmail.com>
 ;; Author: Stefan Monnier <monnier@iro.umontreal.ca>
@@ -403,10 +403,14 @@ of two."
   \"docstring\"
   body)
 
-;; end
+=!p3=;; end
 "
     (goto-char p1)
     (end-of-defun 2)
+    (should (= (point) p2))
+    ;; Negative arg
+    (goto-char p3)
+    (end-of-defun -2)
     (should (= (point) p2))))
 
 ;;; mark-defun

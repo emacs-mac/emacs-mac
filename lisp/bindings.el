@@ -1,6 +1,6 @@
 ;;; bindings.el --- define standard key bindings and some variables  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1985-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1985-2027 Free Software Foundation, Inc.
 
 ;; Maintainer: emacs-devel@gnu.org
 ;; Keywords: internal
@@ -596,7 +596,8 @@ Keymap to display on minor modes.")
 (defvar mode-line-modes
   (let ((recursive-edit-help-echo
          "Recursive edit, type C-M-c to get out"))
-    (list (propertize "%[" 'help-echo recursive-edit-help-echo)
+    (list (propertize "%[" 'help-echo recursive-edit-help-echo
+                      'face 'mode-line-recursive-edit)
           '(:eval (car mode-line-modes-delimiters))
 	  `(:propertize ("" mode-name)
 			help-echo "Major mode\n\
@@ -612,7 +613,8 @@ mouse-3: Toggle minor modes"
 				  'mouse-2 #'mode-line-widen))
 	  '("" mode-line-minor-modes)
           '(:eval (cdr mode-line-modes-delimiters))
-	  (propertize "%]" 'help-echo recursive-edit-help-echo)
+	  (propertize "%]" 'help-echo recursive-edit-help-echo
+	              'face 'mode-line-recursive-edit)
 	  " "))
   "Mode line construct for displaying major and minor modes.")
 (put 'mode-line-modes 'risky-local-variable t)
@@ -879,6 +881,18 @@ or not."
 	     (with-selected-window (minibuffer-window)
 	       (eq window (minibuffer-selected-window)))))))
 
+(defun mode-line-window-select (&optional _ignored-arg)
+  "Select the window on whose mode-line the mouse was clicked."
+  (when-let* ((_ (mouse-event-p last-input-event))
+	      (event (event-start last-input-event))
+	      (_ (eq (posn-area event) 'mode-line))
+	      (window (posn-window event))
+	      (_ (not (eq (selected-window) window))))
+    (mouse-select-window last-input-event)))
+
+(add-hook 'x-pre-popup-menu-hook #'mode-line-window-select)
+
+
 (defmacro bound-and-true-p (var)
   "Return the value of symbol VAR if it is bound, else nil.
 Note that if `lexical-binding' is in effect, this function isn't

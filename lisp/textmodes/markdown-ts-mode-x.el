@@ -1,6 +1,6 @@
 ;;; markdown-ts-mode-x.el --- markdown-ts-mode extras -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2026 Free Software Foundation, Inc.
+;; Copyright (C) 2026-2027 Free Software Foundation, Inc.
 
 ;; Author           : Rahul Martim Juliato <rahul.juliato@gmail.com>
 ;;                  : Stéphane Marks <shipmints@gmail.com>
@@ -26,8 +26,6 @@
 ;; along with GNU Emacs.  If not, see <https://www.gnu.org/licenses/>.
 
 ;;; Commentary:
-
-;; This is an experimental mode that has a number of unresolved issues.
 
 ;;; Code:
 
@@ -198,6 +196,7 @@ fully-qualified file name.  If OUTPUT-FILE is nil, assume stdout, or it
 is a fully-qualified file name.  It should return a list of
 arguments suitable for `call-process'.")
 
+;;;###autoload
 (defun markdown-ts-convert-file (input-file
                                  &optional
                                  format
@@ -227,6 +226,7 @@ found; see the variable `exec-path'."
                        overwrite
                        quiet))
 
+;;;###autoload
 (defun markdown-ts-convert (&optional
                             input-file output-file
                             format display overwrite quiet)
@@ -661,6 +661,7 @@ transformed into \"Heading Text\"."
       (funcall fixer text)
     text))
 
+;;;###autoload
 (define-minor-mode markdown-ts-toc-update-before-save-mode
   "If enabled, update `markdown-ts-mode' tables of contents before saving."
   :init-value nil
@@ -675,6 +676,7 @@ transformed into \"Heading Text\"."
            :warning
            "Minor mode valid only in `markdown-ts-mode' buffers.")))
 
+;;;###autoload
 (defun markdown-ts-toc-clear-and-remove (&optional beg end)
   "Remove `markdown-ts-mode' table of contents bodies and templates.
 Operate on the active region BEG to END, otherwise operate on the
@@ -683,6 +685,7 @@ buffer, which may be narrowed."
   (markdown-ts--barf-if-not-mode 'markdown-ts-toc-clear-and-remove)
   (markdown-ts-toc-clear beg end 'remove))
 
+;;;###autoload
 (defun markdown-ts-toc-clear (&optional beg end remove)
   "Clear `markdown-ts-mode' table of contents bodies.
 Operate on the active region BEG to END, otherwise operate on the
@@ -696,7 +699,7 @@ If optional REMOVE is non-nil, remove tables including their templates."
     ;; Convert markers to absolute positions.
     (setq beg (if (markerp beg) (marker-position beg) beg))
     (setq end (if (markerp end) (marker-position end) end))
-    ;; NOTE: Operate on the widened buffer to avoid treesiter crash issues.
+    ;; NOTE: Operate on the widened buffer to avoid treesitter crash issues.
     (without-restriction
       (let ((tocs)
             (beg-pos beg)
@@ -723,6 +726,7 @@ If optional REMOVE is non-nil, remove tables including their templates."
                              reg-size))
             (setq end-pos (min (point-max) (- end-pos reg-size)))))))))
 
+;;;###autoload
 (defun markdown-ts-toc-insert-template (&optional char)
   "Insert a `markdown-ts-mode` table of contents template at point.
 
@@ -756,6 +760,7 @@ their defaults and is useful as a starting point to customize a table."
              "<!-- markdown-ts-toc-end: -->\n"))
     (_ (user-error "No such template type: %c" char))))
 
+;;;###autoload
 (defun markdown-ts-toc-generate (&optional interactive beg end)
   "Generate tables of contents in the current buffer.
 `markdown-ts-mode' uses Markdown HTML comment elements to identify table
@@ -909,7 +914,7 @@ tables not being processed when this function is called."
     ;; Convert markers to absolute positions.
     (setq beg (if (markerp beg) (marker-position beg) beg))
     (setq end (if (markerp end) (marker-position end) end))
-    ;; NOTE: Operate on the widened buffer to avoid treesiter crash issues.
+    ;; NOTE: Operate on the widened buffer to avoid treesitter crash issues.
     (without-restriction
       (let ((tocs (markdown-ts--tocs beg end)))
         (unless tocs

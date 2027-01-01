@@ -1,6 +1,6 @@
 ;;; font-tests.el --- Test suite for font-related functions. -*- lexical-binding: t -*-
 
-;; Copyright (C) 2011-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2011-2027 Free Software Foundation, Inc.
 
 ;; Author: Chong Yidong <cyd@stupidchicken.com>
 ;; Keywords:       internal
@@ -182,6 +182,17 @@ expected font properties from parsing NAME.")
                   (font-spec :name "-foundry-name-with-lots-of-dashes-normal-normal-normal-*-*-*-*-*-*-0-iso10646-1")
                   :family)
                  'name-with-lots-of-dashes)))
+
+(ert-deftest font-has-char-p-test ()
+  "Test the behavior of `font-has-char-p' with various argument types."
+  (skip-unless (find-font (font-spec :script 'latin)))
+  (let* ((font-spec (font-spec :script 'latin))
+         (font-ent (find-font font-spec))
+         (font-obj (open-font font-ent)))
+    (should (font-has-char-p font-ent ?a))
+    (should (font-has-char-p font-obj ?a))
+    (should-error (font-has-char-p font-spec ?a)
+                  :type 'wrong-type-argument)))
 
 (provide 'font-tests)
 ;;; font-tests.el ends here.

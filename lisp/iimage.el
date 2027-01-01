@@ -1,6 +1,6 @@
 ;;; iimage.el --- Inline image minor mode.  -*- lexical-binding: t -*-
 
-;; Copyright (C) 2004-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2004-2027 Free Software Foundation, Inc.
 
 ;; Author: KOSEKI Yoshinori <kose@meadowy.org>
 ;; Maintainer: emacs-devel@gnu.org
@@ -96,7 +96,7 @@ Examples of image filename patterns to match:
 (defun turn-off-iimage-mode ()
   "Unconditionally turn off iimage mode."
   (interactive)
-  (iimage-mode 0))
+  (iimage-mode -1))
 
 (defun iimage-modification-hook (beg end)
   "Remove display property if a display region BEG..END is modified."

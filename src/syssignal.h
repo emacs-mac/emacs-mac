@@ -1,6 +1,6 @@
 /* syssignal.h - System-dependent definitions for signals.
 
-Copyright (C) 1993, 1999, 2001-2026 Free Software Foundation, Inc.
+Copyright (C) 1993, 1999, 2001-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -68,6 +68,11 @@ char const *safe_strsignal (int) ATTRIBUTE_CONST;
 
 #ifndef SA_SIGINFO
 # define SA_SIGINFO 0
+#endif
+
+#ifdef WINDOWSNT
+#define raise(sig) w32_raise(sig)
+int w32_raise (int);
 #endif
 
 #ifndef emacs_raise

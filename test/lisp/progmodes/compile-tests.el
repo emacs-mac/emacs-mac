@@ -1,6 +1,6 @@
 ;;; compile-tests.el --- Test suite for compile.el.  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2011-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2011-2027 Free Software Foundation, Inc.
 
 ;; Author: Chong Yidong <cyd@stupidchicken.com>
 ;; Keywords:       internal
@@ -52,6 +52,17 @@
     ;; aix
     (aix "****** Error number 140 in line 8 of file errors.c ******"
      25 nil 8 "errors.c" error)
+    ;; Ansible
+    (ansible-error "[ERROR]: couldn't resolve module/action 'shelll'. This often indicates a misspelling, missing collection, or incorrect module path."
+     1 nil nil nil error)
+    (ansible-fatal "fatal: [localhost]: FAILED! => {"
+     1 nil nil nil error)
+    (ansible-warning "[WARNING]: Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg."
+     1 nil nil nil warning)
+    (ansible-included "included: /home/albinus/src/tramp-tests/roles/test/tasks/adb.yml for localhost => (item={'name': 'adb', 'start': '04157df41d46b840'})"
+     11 nil nil "/home/albinus/src/tramp-tests/roles/test/tasks/adb.yml" info)
+    (ansible-origin "Origin: /home/albinus/src/tramp-tests/roles/test/tasks/adb.yml:19:3"
+     9 3 19 "/home/albinus/src/tramp-tests/roles/test/tasks/adb.yml" info)
     ;; ant
     (ant "[javac] /src/DataBaseTestCase.java:27: unreported exception ..."
      13 nil 27 "/src/DataBaseTestCase.java" error)
@@ -378,7 +389,20 @@
      1 nil 59 "main.php" error)
     (php "Fatal error: Call to undefined function: mysql_pconnect() in db.inc on line 66"
      1 nil 66 "db.inc" error)
+    ;; ruff
+    (ruff
+     "F401 [*] `sys` imported but unused\n --> main.py:1:8"
+     1 8 1 "main.py" error)
+    (ruff
+     "unused-variable: Local variable `var` is assigned to but never used\n --> src/lib.py:7:5"
+     1 5 7 "src/lib.py" error)
     ;; rust
+    (rust ; building a python/pyo3 package that calls rust: 2 leading spaces.
+     "  error: expected expression, found `}`\n    --> src/lib.rs:24:3"
+     1 3 24 "src/lib.rs" error)
+    (rust ; building an R/rextendr package that calls rust: 3 leading spaces.
+     "   error[E0308]: arguments to this function are incorrect\n     --> src/lib.rs:33:3"
+     1 3 33 "src/lib.rs" error)
     (rust
      "error[E0277]: `Foo` is not an iterator\n --> src/main.rs:4:16"
      1 16 4 "src/main.rs" error)
@@ -559,9 +583,9 @@ The test data is in `compile-tests--test-regexps-data'."
                    1 15 5 "alpha.c")))
         (compile--test-error-line test))
 
-      (should (eq compilation-num-errors-found 111))
+      (should (eq compilation-num-errors-found 115))
       (should (eq compilation-num-warnings-found 37))
-      (should (eq compilation-num-infos-found 36)))))
+      (should (eq compilation-num-infos-found 38)))))
 
 (ert-deftest compile-test-grep-regexps ()
   "Test the `grep-regexp-alist' regexps.

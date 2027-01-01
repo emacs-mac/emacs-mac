@@ -1,6 +1,6 @@
 ;;; warnings.el --- log and display warnings  -*- lexical-binding:t -*-
 
-;; Copyright (C) 2002-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2002-2027 Free Software Foundation, Inc.
 
 ;; Maintainer: emacs-devel@gnu.org
 ;; Keywords: internal
@@ -320,6 +320,7 @@ entirely by setting `warning-suppress-types' or
 	  (with-current-buffer buffer
 	    ;; If we created the buffer, disable undo.
 	    (unless old
+	      (setq-local tab-line-exclude t)
 	      (when (fboundp 'special-mode) ; Undefined during bootstrap.
                 (special-mode))
 	      (setq buffer-read-only t)

@@ -1,6 +1,6 @@
 ;;; pcmpl-x.el --- completion for miscellaneous tools  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2013-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2013-2027 Free Software Foundation, Inc.
 
 ;; Author: Leo Liu <sdl.web@gmail.com>
 ;; Keywords: processes, tools, convenience
@@ -223,7 +223,7 @@
         (goto-char (point-min))
         (while (re-search-forward "^  -\\([^-]\\)" nil t)
           (push (match-string 1) options))
-        (mapconcat 'identity (nreverse options) "")))))
+        (mapconcat #'identity (nreverse options))))))
 
 (defun pcmpl-x-ack-long-options (&optional arg)
   "Long options for the `ack' command."

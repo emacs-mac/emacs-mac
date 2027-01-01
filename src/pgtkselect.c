@@ -1,5 +1,5 @@
 /* Gtk selection processing for emacs.
-   Copyright (C) 1993-1994, 2005-2006, 2008-2026 Free Software
+   Copyright (C) 1993-1994, 2005-2006, 2008-2027 Free Software
    Foundation, Inc.
 
 This file is part of GNU Emacs.
@@ -213,7 +213,7 @@ pgtk_own_selection (Lisp_Object selection_name, Lisp_Object selection_value,
 
   if (VECTORP (targets))
     {
-      gtargets = xzalloc (sizeof *gtargets * ASIZE (targets));
+      gtargets = xcalloc (ASIZE (targets), sizeof *gtargets);
       ntargets = 0;
 
       for (i = 0; i < ASIZE (targets); ++i)

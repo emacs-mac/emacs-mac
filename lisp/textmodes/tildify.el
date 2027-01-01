@@ -1,6 +1,6 @@
 ;;; tildify.el --- adding hard spaces into texts -*- lexical-binding: t -*-
 
-;; Copyright (C) 1997-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1997-2027 Free Software Foundation, Inc.
 
 ;; Author:     Milan Zamazal <pdm@zamazal.org>
 ;;             Michal Nazarewicz <mina86@mina86.com>
@@ -334,8 +334,7 @@ no environment was found."
                (if (stringp expr)
                    expr
                  (regexp-quote (match-string expr match))))
-             expression
-             "")))))))
+             expression)))))))
 
 (defun tildify-tildify (beg end ask)
   "Add tilde characters in the region between BEG and END.

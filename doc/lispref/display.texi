@@ -1,6 +1,6 @@
 @c -*- mode: texinfo; coding: utf-8 -*-
 @c This is part of the GNU Emacs Lisp Reference Manual.
-@c Copyright (C) 1990--1995, 1998--2026 Free Software Foundation, Inc.
+@c Copyright (C) 1990--1995, 1998--2027 Free Software Foundation, Inc.
 @c See the file elisp.texi for copying conditions.
 @node Display
 @chapter Emacs Display
@@ -631,7 +631,7 @@ You can rewrite the previous example with this macro as follows:
 @end example
 @end defmac
 
-@defmac with-delayed-message (timeout message) body@dots{}
+@defmac with-delayed-message (timeout message &optional temp) body@dots{}
 Sometimes it's unclear whether an operation will take a long time to
 execute or not, or it can be inconvenient to implement a progress
 reporter.  This macro can be used in those situations.
@@ -649,6 +649,20 @@ the return value of the macro.
 
 The @var{message} element is evaluated before @var{body}, and is
 always evaluated, whether the message is displayed or not.
+
+If the optional argument @var{temp} is not @code{nil}, the previous
+message will be restored after @var{body} finishes:
+
+@example
+(with-delayed-message (2 "Delayed!" t)
+  (message nil)  ; clear echo area
+  (dotimes (_ 5)
+    (sleep-for 1)
+    (sit-for 0)))
+@end example
+
+In this example, the message will be shown temporarily, but after the
+body finishes, the echo area will be cleared again.
 @end defmac
 
 @node Logging Messages
@@ -2443,7 +2457,7 @@ though when this function is run from an idle timer with a delay of zero
 seconds.
 @end defun
 
-@defun buffer-text-pixel-size &optional buffer-or-name window x-limit y-limit
+@defun buffer-text-pixel-size &optional buffer-or-name window x-limit y-limit from to
 This is much like @code{window-text-pixel-size}, but can be used when
 the buffer isn't shown in a window.  (@code{window-text-pixel-size} is
 faster when it is, so this function shouldn't be used in that case.)
@@ -2456,12 +2470,8 @@ compute the text dimensions as if @var{buffer} is displayed in
 of any text line and the pixel-height of all the text lines of the
 accessible portion of the buffer specified by @var{buffer-or-name}.
 
-The optional arguments @var{x-limit} and @var{y-limit} have the same
-meaning as with @code{window-text-pixel-size}.
-
-If you want to measure dimensions of some part of the buffer text,
-narrow the buffer to that part before calling this function
-(@pxref{Narrowing}).
+The optional arguments @var{x-limit}, @var{y-limit}, @var{from} and
+@var{to} have the same meaning as with @code{window-text-pixel-size}.
 @end defun
 
 @defun string-pixel-width string &optional buffer
@@ -2837,7 +2847,10 @@ Don't underline.
 Underline with the foreground color of the face.
 
 @item @var{color}
-Underline in color @var{color}, a string specifying a color.
+Underline in color @var{color}, a string specifying a color.  This works
+also on text terminals, if the terminal is capable of setting the color
+of the underline (the @code{Smulx} and @code{Su} terminfo capabilities
+must be available).
 
 @item @code{(:color @var{color} :style @var{style} :position @var{position})}
 @var{color} is either a string, or the symbol @code{foreground-color},
@@ -2858,15 +2871,19 @@ display the underline.
 
 @cindex overlined text
 @item :overline
-Whether or not characters should be overlined, and in what color.
-If the value is @code{t}, overlining uses the foreground color of the
-face.  If the value is a string, overlining uses that color.  The
+Whether or not characters should be overlined, and in what color.  If
+the value is @code{t}, overlining uses the foreground color of the face.
+On text terminals, support for this depends on the availability of the
+@code{Smol} terminfo capability.  If the value is a string, overlining
+uses that color (this currently doesn't work on text terminals).  The
 value @code{nil} means do not overline.
 
 @cindex strike-through text
 @item :strike-through
 Whether or not characters should be strike-through, and in what
-color.  The value is used like that of @code{:overline}.
+color.  The value is used like that of @code{:overline}.  Whether this
+is supported on text terminals depends on the availability of the
+@code{smxx} terminfo capability.
 
 @cindex 2D box
 @cindex 3D box
@@ -5068,11 +5085,12 @@ to the left of the display area.
 @defvar overlay-arrow-position
 This variable holds a marker that indicates where to display the overlay
 arrow.  It should point at the beginning of a line.  On a non-graphical
-display, or when the left fringe is not shown, the arrow text
-appears at the beginning of that line, overlaying any text that would
-otherwise appear.  Since the arrow is usually short, and the line
-usually begins with indentation, normally nothing significant is
-overwritten.
+display, or when the left fringe is not shown, the arrow text appears at
+the beginning of that line, overlaying any text that would otherwise
+appear.  Since the arrow is usually short, and the line usually begins
+with indentation, normally nothing significant is overwritten.  If the
+window has a left margin with enough space, Emacs displays the arrow
+there instead and the text area is not overwritten.
 
 The overlay-arrow string is displayed in any given buffer if the value
 of @code{overlay-arrow-position} in that buffer points into that
@@ -5703,7 +5721,9 @@ edge, center, or right edge of the text area.  When the window
 displays line numbers, and @code{:align-to} is used in display
 properties of buffer text (as opposed to header line, see below), the
 @code{left} and the @code{center} positions are offset to account for
-the screen space taken by the line-number display.
+the screen space taken by the line-number display.  In particular,
+@code{center} then denotes the center of the editable text area, i.e.@:
+the text area excluding the line-number display.
 
   Any of the above window elements (except @code{text}) can also be
 used with @code{:align-to} to specify that the position is relative to
@@ -5945,7 +5965,7 @@ property, and put the margin display specification on the contents of
 the before-string.
 
   Note that if the string to be displayed in the margin doesn't fully
-specify its face, the nonspecified attributes are inherited from the
+specify its face, the unspecified attributes are inherited from the
 @code{margin} face (@pxref{Basic Faces}).  If you want a margin string
 to have a specific appearance independent of the @code{margin} face,
 make sure the string has a face specifying all required attributes.
@@ -6023,6 +6043,7 @@ displayed (@pxref{Display Feature Testing}).
 * Defining Images::     Convenient ways to define an image for later use.
 * Showing Images::      Convenient ways to display an image once it is defined.
 * Multi-Frame Images::  Some images contain more than one frame.
+* Canvas Images::       Easily modifiable image with a pixel buffer.
 * Image Cache::         Internal mechanisms of image display.
 @end menu
 
@@ -7474,6 +7495,113 @@ This function returns the timer responsible for animating @var{image},
 if there is one.
 @end defun
 
+@node Canvas Images
+@subsection Canvas Images
+@cindex canvas image
+
+Canvas images can be updated and displayed efficiently with high frame
+rates, for example by document viewers, visualization tools, dynamically
+computed animations or games.  Canvas images have an associated
+writeable pixel buffer in ARGB32 format.  For portability the format is
+the same on all platforms.  Unlike other image types supported in Emacs,
+canvas images do not require creating a new Emacs Lisp object every time
+they get updated.
+
+An image specifier with @code{:type canvas} creates a canvas, for instance
+as follows:
+
+@lisp
+(defvar my-canvas
+  '(image :type canvas
+          :id my-canvas
+          :data-width 800
+          :data-height 600))
+@end lisp
+
+The image specification object uniquely (with respect to @code{eq})
+identifies a canvas image object.  The properties @code{:data-width},
+@code{:data-height} and @code{:id} are mandatory.  The width and height
+must both be positive integers and the id must be a symbol.
+
+Canvases can be created by either providing ARGB32 data as a vector of
+fixnums or as an unibyte string in @code{:data}.  Path to a file
+containing the ARGB32 data in @code{:file} can also be provided.
+Furthermore @code{create-image} can create canvas images as follows,
+where the data is initially loaded from a file, or from a vector:
+
+@lisp
+(setq my-file-canvas (create-image "/path/to/file"
+                                   'canvas nil
+                                   :data-width 800
+                                   :data-height 600))
+(setq my-vec (make-vector (* 800 600) #xFFFF0000))
+(setq my-vec-canvas (create-image my-vec
+                                  'canvas t
+                                  :data-width 800
+                                  :data-height 600))
+@end lisp
+
+If the values for dimensions change (i.e., @code{:data-height} or
+@code{:data-width}), then Emacs will automatically adjust the underlying
+pixel buffer and resize the canvas.
+
+Other image properties like @code{:scale}, @code{:margin}, @code{:relief},
+@code{:transform-smoothing} and @code{:map} are supported.
+@xref{Image Descriptors}, for further details on these properties.
+
+In order to display the canvas, specify it as the display property of a
+string or overlay:
+
+@lisp
+(insert (propertize "#" 'display my-canvas))
+(overlay-put some-overlay 'display my-canvas)
+@end lisp
+
+Once a canvas image object has been created and displayed, it can be
+``refreshed'' via @code{canvas-refresh}.
+
+@defun canvas-refresh image &optional reload-data
+Refresh canvas @var{image} and update it on screen.  If the optional
+argument @var{reload-data} is non-nil, reload the @code{:data} or
+@code{file} from the image specification before redrawing the canvas.
+@end defun
+
+The following code refreshes the canvas by reloading the data or file:
+
+@lisp
+;; Draw pixels
+(aset my-vec <index> <color>)
+;; Reload and refresh canvas images
+(canvas-refresh my-vec-canvas 'reload-data)
+@end lisp
+
+When refreshing the canvas in a loop, we must explicitly call @code{redisplay}:
+
+@example
+(setq canvas (create-image (make-vector (* 100 100) 0) 'canvas t
+			   :data-width 100 :data-height 100))
+(insert (propertize "#" 'display canvas))
+(dotimes (i (* 100 100))
+  (aset (plist-get (cdr canvas) :data) i #xFF)
+  (canvas-refresh canvas 'reload-data)
+  (redisplay))
+@end example
+
+But, if we are refreshing the canvas via a timer or a command, @code{redisplay}
+is implicitly called after the timer or command.  The following example updates
+the above canvas in a timer ~30 times per second:
+
+@example
+(let ((i 0))
+  (run-at-time nil 0.033 (lambda ()
+			  (when (< i (* 100 100))
+			    (aset (plist-get (cdr canvas) :data) i #xFF)
+			    (incf i)
+			    (canvas-refresh canvas 'reload-data)))))
+@end example
+
+Canvas images can be manipulated and refreshed via dynamic modules.
+@xref{Module Canvas API}, for further details.
 
 @node Image Cache
 @subsection Image Cache

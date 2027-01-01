@@ -1,6 +1,6 @@
 ;;; cc-engine.el --- core syntax guessing engine for CC mode -*- lexical-binding:t; coding: utf-8 -*-
 
-;; Copyright (C) 1985, 1987, 1992-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1985, 1987, 1992-2027 Free Software Foundation, Inc.
 
 ;; Authors:    2001- Alan Mackenzie
 ;;             1998- Martin Stjernholm
@@ -12141,6 +12141,20 @@ This function might do hidden buffer changes."
 	  t)
 
       (c-clear-c-type-property start (point) 'c-decl-end)
+      nil)))
+
+(defun c-beginning-of-objc-method-header ()
+  ;; Move to the - or + character which begins the objc method header we're in
+  ;; or just after, and return t.  If we're not in such a construct, leave
+  ;; point unchanged and return nil.
+  (let ((here (point)))
+    (c-syntactic-skip-backward "^-+;{}" nil t)
+    (if (and (memq (char-before) '(?- ?+))
+	     (c-bs-at-toplevel-p (point)))
+	(progn
+	  (backward-char)
+	  t)
+      (goto-char here)
       nil)))
 
 (defun c-beginning-of-inheritance-list (&optional lim)

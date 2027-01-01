@@ -1,6 +1,6 @@
 ;;; markdown-ts-mode.el --- tree sitter support for Markdown -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2024-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2024-2027 Free Software Foundation, Inc.
 
 ;; Author           : Rahul Martim Juliato <rahul.juliato@gmail.com>
 ;;                  : Stéphane Marks <shipmints@gmail.com>
@@ -27,8 +27,6 @@
 
 ;;; Commentary:
 
-;; This is an experimental mode that has a number of unresolved issues.
-;;
 ;;;; Tree-sitter Language Versions
 ;;
 ;; markdown-ts-mode has been tested with the following grammars and version:
@@ -247,6 +245,8 @@
 (require 'goto-addr)
 (require 'xref)
 (require 'icons)
+(require 'org-entities)
+(require 'sgml-mode)
 
 ;;; Customizations:
 
@@ -907,6 +907,58 @@ OVERRIDE, START, and END are passed through to
       (substring url 1 -1)
     url))
 
+(defun markdown-ts--decode-destination (destination)
+  "Return the URL or file name denoted by DESTINATION.
+Strip the \"<...>\" wrapper, process backslash escapes and entity and
+numeric character references in a single pass.  \"\\&amp;\" stays a
+literal \"&amp;\"."
+  ;; Escapes account for ASCII punctuation, as defined here
+  ;; <https://spec.commonmark.org/current/#backslash-escapes>.
+  (replace-regexp-in-string
+   (rx (or (seq "\\" (any "!-/" ":-@" "[-`" "{-~"))
+           (seq "&" (? "#") (+ alnum) ";")))
+   (lambda (match)
+     (if (eq (aref match 0) ?\\)
+         (substring match 1)
+       (or (save-match-data
+             (markdown-ts--decode-entity match))
+           match)))
+   (markdown-ts--unbracket-destination destination)
+   t t))
+
+(defun markdown-ts--goto-fragment (fragment)
+  "Go to FRAGMENT (without leading \"#\") in the current buffer.
+Go to line n following the forge line-link convention; e.g., \"L<n>\",
+\"L<n>-L<m>\" or \"L<n>-<m>\", taking precedence over a heading of that
+same name.  Otherwise, if in a `markdown-ts-mode' buffer, go to the
+heading with the slug FRAGMENT."
+  (cond
+   ((let ((case-fold-search nil))
+      ;; Upper-case only: "#l3" remains the slug of heading "L3".
+      (string-match (rx bos "L" (group (+ digit))
+                        (? "-" (? "L") (+ digit))
+                        eos)
+                    fragment))
+    (push-mark)
+    (goto-char (point-min))
+    (forward-line (1- (string-to-number (match-string 1 fragment)))))
+   ((derived-mode-p 'markdown-ts-mode)
+    (markdown-ts--follow-fragment fragment))))
+
+(defun markdown-ts--url-to-file (url)
+  "Return the local file name for relative URL, percent-decoded."
+  (decode-coding-string (url-unhex-string url) 'utf-8))
+
+(defun markdown-ts--follow-file-link (url)
+  "Visit the file named by URL, honoring a \"#fragment\", if any.
+See `markdown-ts--goto-fragment'."
+  (let* ((octothorp (string-search "#" url))
+         (file (if octothorp (substring url 0 octothorp) url))
+         (fragment (and octothorp (substring url (1+ octothorp)))))
+    (find-file (markdown-ts--url-to-file file))
+    (when (and fragment (not (string-empty-p fragment)))
+      (markdown-ts--goto-fragment fragment))))
+
 (defun markdown-ts--make-link-button (beg end url)
   "Make the region from BEG to END a clickable button for URL.
 For mailto: URIs, use `url-mail-command'.  For other schemes
@@ -919,24 +971,27 @@ applied by `markdown-ts--fontify-link-node' via
 `add-text-properties' would otherwise replace the appended face
 list with a single `markdown-ts-link', clobbering an enclosing
 heading face."
-  ;; NOTE: URI scheme and host name are case-insensitive per RFC 3986
-  ;; and RFC 7230.
-  (let ((url (markdown-ts--unbracket-destination url))
-        (case-fold-search nil))
-    (make-text-button beg end
-                      'action (lambda (_button)
-                                (cond
-                                 ((string-prefix-p "#" url)
-                                  (markdown-ts--follow-fragment
-                                   (substring url 1)))
-                                 ((string-match-p "\\`mailto:" url)
-                                  (funcall url-mail-command
-                                           (replace-regexp-in-string
-                                            "\\`mailto:" "" url)))
-                                 ((string-match-p "\\`[a-z]+:" url)
-                                  (browse-url url))
-                                 (t (find-file url))))
-                      'help-echo url)))
+  (make-text-button
+   beg end
+   'action (lambda (_button)
+             ;; URI schemes are case-insensitive (RFC 3986).
+             (let ((case-fold-search t))
+               (cond
+                ((string-prefix-p "#" url)
+                 (markdown-ts--goto-fragment (substring url 1)))
+                ((string-match-p "\\`mailto:" url)
+                 (funcall url-mail-command
+                          (replace-regexp-in-string "\\`mailto:" "" url)))
+                ;; A Markdown link URI scheme is composed of 2 to 32
+                ;; characters, so a drive letter such as "C:" is a file
+                ;; name.  See
+                ;; <https://spec.commonmark.org/current/#scheme>.
+                ((string-match-p
+                  (rx bos (any "a-z") (** 1 31 (any "a-z0-9+.-")) ":")
+                  url)
+                 (browse-url url))
+                (t (markdown-ts--follow-file-link url)))))
+   'help-echo url))
 
 (defun markdown-ts--fontify-link-destination (node override start end &rest _)
   "Fontify link destination NODE and hide it when markup is hidden.
@@ -976,7 +1031,8 @@ cached and rebuilt only when the buffer changes."
                  (lbl-text (string-trim (treesit-node-text (cdr label-pair) t)
                                         "\\[" "\\]")))
             (push (cons (downcase lbl-text)
-                        (treesit-node-text (cdr dest-pair) t))
+                        (markdown-ts--decode-destination
+                         (treesit-node-text (cdr dest-pair) t)))
                   defs)))
         (setq markdown-ts--link-ref-cache (nreverse defs)
               markdown-ts--link-ref-cache-tick tick)))
@@ -1226,7 +1282,8 @@ fallback.  OVERRIDE, START, and END are passed through to
        'markdown-ts-link override start end)
       (let* ((dest (treesit-search-subtree parent "\\`link_destination\\'"))
              (url (if dest
-                      (treesit-node-text dest t)
+                      (markdown-ts--decode-destination
+                       (treesit-node-text dest t))
                     ;; Reference links: resolve via link_label or link_text.
                     (let* ((label-node (treesit-search-subtree
                                         parent "\\`link_label\\'"))
@@ -1271,7 +1328,8 @@ OVERRIDE, START, and END are passed through to
          (node-end (treesit-node-end node))
          (parent (treesit-node-parent node))
          (dest-node (treesit-search-subtree parent "\\`link_destination\\'"))
-         (url (when dest-node (treesit-node-text dest-node t))))
+         (url (when dest-node (markdown-ts--decode-destination
+                               (treesit-node-text dest-node t)))))
     ;; Fontify the label text (inside brackets).
     (treesit-fontify-with-override
      (1+ node-start) (1- node-end)
@@ -1352,27 +1410,32 @@ OVERRIDE, START, and END are passed through to
       (put-text-property node-start (1+ node-start)
                          'invisible 'markdown-ts--markup))))
 
-(defvar sgml-char-names)
-(declare-function org-entity-get "org/org-entities.el")
-
 (defun markdown-ts--decode-entity (text)
-  "Decode HTML entity TEXT (e.g., \"&amp;\") to its character string.
-Return the decoded string, or nil if the entity is unknown."
+  "Return HTML entity TEXT (e.g., \"&amp;\") as its character string.
+Return nil if the entity is unknown."
   (cond
-   ;; Numeric hex &#x1F4A9;
-   ((string-match "\\`&#x\\([[:xdigit:]]+\\);\\'" text)
-    (char-to-string (string-to-number (match-string 1 text) 16)))
-   ;; Numeric decimal &#123;
-   ((string-match "\\`&#\\([[:digit:]]+\\);\\'" text)
-    (char-to-string (string-to-number (match-string 1 text))))
-   ;; Named &amp; &copy; via org-entities, fall back to sgml-char-names
-   ((string-match "\\`&\\([[:alnum:]]+\\);\\'" text)
+   ;; Numeric &#123; or &#x1F4A9;, invalid code points become U+FFFD.
+   ((string-match (rx bos "&#" (or (seq (any "xX") (group (** 1 6 xdigit)))
+                                   (group (** 1 7 digit)))
+                      ";" eos)
+                  text)
+    (let ((code (if (match-beginning 1)
+                    (string-to-number (match-string 1 text) 16)
+                  (string-to-number (match-string 2 text)))))
+      (char-to-string (if (and (< 0 code #x110000)
+                               (not (<= #xD800 code #xDFFF)))
+                          code
+                        #xFFFD))))
+   ;; For named HTML entities (e.g., &amp; &copy;), use `org-entities'
+   ;; or fall back to `sgml-char-names'.  `org-entities' also has names
+   ;; that are not HTML entities, such as "smiley" for "☺", so take an
+   ;; entry only if its HTML form is TEXT itself: "&smiley;" stays
+   ;; literal text.
+   ((string-match (rx bos "&" (group (+ alnum)) ";" eos) text)
     (let ((name (match-string 1 text)))
-      (require 'org-entities)
       (if-let* ((entry (org-entity-get name))
-                (utf8 (nth 6 entry)))
-          utf8
-        (require 'sgml-mode)
+                ((equal (nth 3 entry) text)))
+          (nth 6 entry)
         (when-let* ((code (seq-position sgml-char-names name #'equal)))
           (char-to-string code)))))))
 
@@ -1737,7 +1800,7 @@ Remote images are controlled by
                ;; with the folded display.
                (not (markdown-ts--outline-invisible-p node-start)))
       (let* ((dest (treesit-search-subtree node "\\`link_destination\\'"))
-             (url (and dest (markdown-ts--unbracket-destination
+             (url (and dest (markdown-ts--decode-destination
                              (treesit-node-text dest t))))
              (remotep (and url (string-match-p "\\`https?://" url)))
              (displayable
@@ -1751,7 +1814,8 @@ Remote images are controlled by
                           (set-buffer-multibyte nil)
                           (url-insert-file-contents url)
                           (buffer-string))))
-                  (let ((file (expand-file-name url)))
+                  (let ((file (expand-file-name
+                               (markdown-ts--url-to-file url))))
                     (and (not (file-remote-p file))
                          (file-exists-p file)
                          (image-supported-file-p file)
@@ -1807,7 +1871,7 @@ Skip matches already inside tree-sitter link or autolink nodes."
                     (get-text-property uri-start 'button))
           (markdown-ts--make-link-button
            uri-start uri-end
-           (if (eq uri-start 0)
+           (if (eq re markdown-ts--bare-url-regexp)
                uri
              (concat "mailto:" uri))))))))
 
@@ -2595,10 +2659,13 @@ if ITEM has no paragraph."
         (car (last paras)))))
 
 (defun markdown-ts--fill-list-item (item justify)
-  "Fill the paragraph of list ITEM at or after point.
-Narrows to that paragraph of ITEM, excluding its other paragraphs and
-nested lists, and sets `fill-prefix' to align continuation lines with
-the start of the paragraph's text.  JUSTIFY is as in `fill-paragraph'."
+  "Fill a paragraph of ITEM, a `list_item' node.
+Choose the first paragraph child of ITEM that ends after point, or the
+last one if point is after all of them, and fill only that paragraph.
+Indent every line after the first with as many spaces as the column
+where the paragraph's text starts.  If ITEM has no paragraphs, do
+nothing.  JUSTIFY is as in `fill-paragraph'.  Return t, so that
+`fill-paragraph' does not do its normal filling."
   (when-let* ((para (markdown-ts--list-item-paragraph item (point))))
     (let ((fill-prefix (save-excursion
                          (goto-char (treesit-node-start para))
@@ -3267,7 +3334,6 @@ ARGS are captured by `markdown-ts--maybe-run-command-in-code-block'."
             (memq command markdown-ts-code-block-ignore-output-commands))
            (source-buffer (current-buffer)))
       (with-work-buffer
-        (setq mark-active nil) ; See bug#81111.
         (insert str)
         (goto-char adj-point)
         ;; Propagate mark (and region).
@@ -3397,18 +3463,22 @@ With the prefix argument ARG, remain within the current code block."
 
 (defun markdown-ts--table-abutting-pos (pos)
   "Adjust POS to abut its closest text.
-Return pos adjusted to the position of the nearest non-blank character.
-Otherwise, return nil, for example, if the line is empty."
+If POS is already in a table, return POS.  If not, adjust POS to the
+nearest non-blank character, looking first forward and then backward
+adjusting, if it is in a table, return the adjusted POS.  Otherwise
+return nil, for example, if the line is empty."
   (save-excursion
     (goto-char pos)
-    (skip-chars-forward "[[:blank:]]" (pos-eol))
-    (if (eq pos (pos-eol))
-        (progn
-          (goto-char pos)
-          (skip-chars-backward "[[:blank:]]" (pos-bol))
-          (unless (eq pos (pos-bol))
-            (max (point-min) (1- (point)))))
-      (min (point-max) (1+ (point))))))
+    (if (markdown-ts--table-node-row nil pos)
+        pos
+      (skip-chars-forward "[[:blank:]]" (pos-eol))
+      (if (markdown-ts--table-node-row)
+          (point)
+        (goto-char pos)
+        (skip-chars-backward "[[:blank:]]" (pos-bol))
+        (unless (eq (point) (pos-bol))
+          (if (markdown-ts--table-node-row nil (1- (point)))
+              (1- (point))))))))
 
 (defun markdown-ts--table-node-cell (&optional node pos abutting)
   "Compute table cell from named NODE at POS.
@@ -4842,20 +4912,96 @@ If point is not at a table, do nothing."
   (cl-some (lambda (ov) (eq (overlay-get ov 'invisible) 'outline))
            (overlays-at pos)))
 
-(defun markdown-ts--range-settings ()
-  "Return range settings for `markdown-ts-mode'."
+(defvar markdown-ts--grammar-ready-cache nil
+  "Alist of (LANGUAGE . READY) filled by `markdown-ts--grammar-ready-p'.")
+
+;; FIXME: Remove this when tree-sitter caches failed grammar lookups,
+;; and not only successful ones.  Requested in bug#81879.
+(defun markdown-ts--grammar-ready-p (language)
+  "Return non-nil if the grammar for LANGUAGE is ready, and cache that.
+LANGUAGE is a single symbol.  Buffers visiting a file refresh the cache,
+so a grammar installed meanwhile is picked up."
+  (let ((entry (assq language markdown-ts--grammar-ready-cache)))
+    (if (and entry (not buffer-file-name))
+        (cdr entry)
+      (let ((ready (treesit-ready-p language t)))
+        (if entry
+            (setcdr entry ready)
+          (push (cons language ready) markdown-ts--grammar-ready-cache))
+        ready))))
+
+(defvar markdown-ts--range-settings-cache nil
+  "`treesit-range-settings' cache.
+See `markdown-ts--master-range-settings' and
+`markdown-ts--inline-range-settings'.")
+
+(defun markdown-ts--base-range-settings (fontify-code-blocks-natively)
+  "Return markdown-inline and code-block `treesit-range-rules'.
+If FONTIFY-CODE-BLOCKS-NATIVELY is non-nil, include the code-block rule."
   (apply
    #'treesit-range-rules
    `( :embed markdown-inline
       :host markdown
       :local t
      ((inline) @markdown-inline)
-     ,@(when markdown-ts-fontify-code-blocks-natively
+     ,@(when fontify-code-blocks-natively
          '( :embed markdown-ts--code-block-ts-language
             :host markdown
             :local t
             ((fenced_code_block (info_string (language) @language)
                                 (code_fence_content) @content)))))))
+
+(defun markdown-ts--master-range-settings (fontify-code-blocks-natively
+                                           html
+                                           yaml
+                                           toml)
+  "Return cached master `treesit-range-rules'.
+If FONTIFY-CODE-BLOCKS-NATIVELY is non-nil, include the code-block rule.
+If HTML, YAML, or TOML are non-nil, include the rules for that grammar."
+  (let ((key (list 'master fontify-code-blocks-natively html yaml toml)))
+    (or (cdr (assoc key markdown-ts--range-settings-cache))
+        (let ((settings
+               (append
+                (markdown-ts--base-range-settings
+                 fontify-code-blocks-natively)
+                (when html
+                  (treesit-range-rules
+                   :embed 'html
+                   :host 'markdown
+                   :local t
+                   '((html_block) @html)
+
+                   :embed 'html
+                   :host 'markdown-inline
+                   :local t
+                   '((html_tag) @html)))
+                (when yaml
+                  (treesit-range-rules
+                   :embed 'yaml
+                   :host 'markdown
+                   :local t
+                   '((minus_metadata) @yaml)))
+                (when toml
+                  (treesit-range-rules
+                   :embed 'toml
+                   :host 'markdown
+                   :local t
+                   '((plus_metadata) @toml))))))
+          (push (cons key settings)
+                markdown-ts--range-settings-cache)
+          settings))))
+
+(defun markdown-ts--inline-range-settings ()
+  "Return cached inline `treesit-range-rules'."
+  (let ((key 'inline))
+    (or (cdr (assq key markdown-ts--range-settings-cache))
+        (let ((settings (treesit-range-rules
+                         :embed 'markdown-inline
+                         :host 'markdown
+                         '((inline) @markdown-inline))))
+          (push (cons key settings)
+                markdown-ts--range-settings-cache)
+          settings))))
 
 (defun markdown-ts--remove-image-overlays ()
   "Remove all inline image overlays from the current buffer."
@@ -5296,111 +5442,91 @@ NOTE: Call this function only when the treesit `markdown' and
   (cond (markdown-ts--set-up-inline
          (treesit-parser-create 'markdown-inline)
          (setq-local treesit-range-settings
-                     (treesit-range-rules
-                      :embed 'markdown-inline
-                      :host 'markdown
-                      '((inline) @markdown-inline))))
+                     (markdown-ts--inline-range-settings)))
         (t
-         ;; Range settings differ in the master buffer vs. inline above.
-         (setq-local treesit-range-settings (markdown-ts--range-settings))
-
-         ;; Configure features needed only in the master buffer.
-
-         ;; Imenu support.
-         (setq-local treesit-simple-imenu-settings
-                     `(("Headings" ,#'markdown-ts--imenu-heading-node-p
-                        nil ,#'markdown-ts--imenu-heading-name-function)
-                       ("Code Blocks" ,#'markdown-ts--imenu-code-block-node-p
-                        nil ,#'markdown-ts--imenu-code-block-name-function)))
-
-         ;; Outline support.
-         (setq-local treesit-outline-predicate #'markdown-ts--outline-predicate)
-         (setq-local outline-minor-mode-cycle t)
-         (outline-minor-mode 1)
-         (markdown-ts--apply-ellipsis)
-
-         ;; NOTE: `outline-view-change-hook' was obsoleted in 29.1 (commit
-         ;; 53b1e6f96cb) on the grounds that only lazy-lock used it, but no
-         ;; replacement was provided and outline.el itself still runs the hook
-         ;; in 10+ places.
-         (with-suppressed-warnings ((obsolete outline-view-change-hook))
-           (add-hook 'outline-view-change-hook
-                     #'markdown-ts--outline-view-change nil t))
-
-         (progn
-           (make-local-variable 'font-lock-extra-managed-props)
-           (dolist (prop '(invisible display button category action help-echo))
-             (add-to-list 'font-lock-extra-managed-props prop)))
-
-         (when (treesit-ready-p 'html t)
-           (treesit-parser-create 'html)
-           (require 'html-ts-mode)
-           (defvar html-ts-mode--font-lock-settings)
-           (defvar html-ts-mode--treesit-font-lock-feature-list)
-           (setq-local treesit-font-lock-settings
-                       (append treesit-font-lock-settings
-                               html-ts-mode--font-lock-settings))
-           (setq-local treesit-font-lock-feature-list
-                       (treesit-merge-font-lock-feature-list
-                        treesit-font-lock-feature-list
-                        html-ts-mode--treesit-font-lock-feature-list))
+         (let ((html (markdown-ts--grammar-ready-p 'html))
+               (yaml (markdown-ts--grammar-ready-p 'yaml))
+               (toml (markdown-ts--grammar-ready-p 'toml)))
+           ;; Range settings differ in the master buffer vs. inline above.
            (setq-local treesit-range-settings
-                       (append treesit-range-settings
-                               (treesit-range-rules
-                                :embed 'html
-                                :host 'markdown
-                                :local t
-                                '((html_block) @html)
+                       (markdown-ts--master-range-settings
+                        markdown-ts-fontify-code-blocks-natively
+                        html
+                        yaml
+                        toml))
 
-                                :embed 'html
-                                :host 'markdown-inline
-                                '((html_tag) @html)))))
+           ;; Configure features needed only in the master buffer.
 
-         (when (treesit-ready-p 'yaml t)
-           (require 'yaml-ts-mode)
-           (defvar yaml-ts-mode--font-lock-settings)
-           (defvar yaml-ts-mode--font-lock-feature-list)
-           (setq-local treesit-font-lock-settings
-                       (append treesit-font-lock-settings
-                               yaml-ts-mode--font-lock-settings))
-           (setq-local treesit-font-lock-feature-list
-                       (treesit-merge-font-lock-feature-list
-                        treesit-font-lock-feature-list
-                        yaml-ts-mode--font-lock-feature-list))
-           (setq-local treesit-range-settings
-                       (append treesit-range-settings
-                               (treesit-range-rules
-                                :embed 'yaml
-                                :host 'markdown
-                                :local t
-                                '((minus_metadata) @yaml)))))
+           ;; Imenu support.
+           (setq-local treesit-simple-imenu-settings
+                       `(("Headings" ,#'markdown-ts--imenu-heading-node-p
+                          nil ,#'markdown-ts--imenu-heading-name-function)
+                         ("Code Blocks" ,#'markdown-ts--imenu-code-block-node-p
+                          nil ,#'markdown-ts--imenu-code-block-name-function)))
 
-         (when (treesit-ready-p 'toml t)
-           (require 'toml-ts-mode)
-           (defvar toml-ts-mode--font-lock-settings)
-           (defvar toml-ts-mode--font-lock-feature-list)
-           (setq treesit-font-lock-settings
-                 (append treesit-font-lock-settings
-                         toml-ts-mode--font-lock-settings))
-           (setq-local treesit-font-lock-feature-list
-                       (treesit-merge-font-lock-feature-list
-                        treesit-font-lock-feature-list
-                        toml-ts-mode--font-lock-feature-list))
-           (setq-local treesit-range-settings
-                       (append treesit-range-settings
-                               (treesit-range-rules
-                                :embed 'toml
-                                :host 'markdown
-                                :local t
-                                '((plus_metadata) @toml)))))
+           ;; Outline support.
+           (setq-local treesit-outline-predicate #'markdown-ts--outline-predicate)
+           (setq-local outline-minor-mode-cycle t)
+           (outline-minor-mode 1)
+           (markdown-ts--apply-ellipsis)
 
-         ;; Support for executing commands in a code-block context.
-         (when markdown-ts-enable-code-block-context-mode
-           (markdown-ts-code-block-context-mode))
+           ;; NOTE: `outline-view-change-hook' was obsoleted in 29.1
+           ;; (commit 53b1e6f96cb) on the grounds that only lazy-lock
+           ;; used it, but no replacement was provided and outline.el
+           ;; itself still runs the hook in 10+ places.
+           (with-suppressed-warnings ((obsolete outline-view-change-hook))
+             (add-hook 'outline-view-change-hook
+                       #'markdown-ts--outline-view-change nil t))
 
-         ;; Support for table mode.
-         (when markdown-ts-enable-table-mode
-           (markdown-ts-table-mode))))
+           (progn
+             (make-local-variable 'font-lock-extra-managed-props)
+             (dolist (prop '(invisible display button category action help-echo))
+               (add-to-list 'font-lock-extra-managed-props prop)))
+
+           (when html
+             (treesit-parser-create 'html)
+             (require 'html-ts-mode)
+             (defvar html-ts-mode--font-lock-settings)
+             (defvar html-ts-mode--treesit-font-lock-feature-list)
+             (setq-local treesit-font-lock-settings
+                         (append treesit-font-lock-settings
+                                 html-ts-mode--font-lock-settings))
+             (setq-local treesit-font-lock-feature-list
+                         (treesit-merge-font-lock-feature-list
+                          treesit-font-lock-feature-list
+                          html-ts-mode--treesit-font-lock-feature-list)))
+
+           (when yaml
+             (require 'yaml-ts-mode)
+             (defvar yaml-ts-mode--font-lock-settings)
+             (defvar yaml-ts-mode--font-lock-feature-list)
+             (setq-local treesit-font-lock-settings
+                         (append treesit-font-lock-settings
+                                 yaml-ts-mode--font-lock-settings))
+             (setq-local treesit-font-lock-feature-list
+                         (treesit-merge-font-lock-feature-list
+                          treesit-font-lock-feature-list
+                          yaml-ts-mode--font-lock-feature-list)))
+
+           (when toml
+             (require 'toml-ts-mode)
+             (defvar toml-ts-mode--font-lock-settings)
+             (defvar toml-ts-mode--font-lock-feature-list)
+             (setq treesit-font-lock-settings
+                   (append treesit-font-lock-settings
+                           toml-ts-mode--font-lock-settings))
+             (setq-local treesit-font-lock-feature-list
+                         (treesit-merge-font-lock-feature-list
+                          treesit-font-lock-feature-list
+                          toml-ts-mode--font-lock-feature-list)))
+
+           ;; Support for executing commands in a code-block context.
+           (when markdown-ts-enable-code-block-context-mode
+             (markdown-ts-code-block-context-mode))
+
+           ;; Support for table mode.
+           (when markdown-ts-enable-table-mode
+             (markdown-ts-table-mode)))))
 
   (treesit-major-mode-setup)
 
@@ -5472,12 +5598,20 @@ With a prefix argument, it can also install optional parsers"
                    "Emacs was built without Tree-sitter support, or could not load Tree-sitter"))
            (text-mode)))))
 
+(defvar markdown-ts-mode-syntax-table
+  (let ((table (make-syntax-table text-mode-syntax-table)))
+    ;; Code span delimiter.
+    (modify-syntax-entry ?\` "\"" table)
+    ;; Math delimiter, as in $x$: not part of a word, but not paired
+    ;; either, as amounts like $5 use it too.
+    (modify-syntax-entry ?$ "'" table)
+    table)
+  "Syntax table for `markdown-ts-mode'.")
+
+;;;###autoload
 (define-derived-mode markdown-ts-mode text-mode "Markdown"
   "Major mode for editing Markdown using tree-sitter grammar.
-This is an experimental mode that has a number of unresolved issues,
-therefore Emacs does not yet enable it by default.
-
-See also `markdown-ts--set-up-inline'."
+NOTE: See `markdown-ts--set-up-inline'."
   :after-hook (markdown-ts--apply-settings)
   (markdown-ts-mode--initialize))
 
@@ -5485,15 +5619,14 @@ See also `markdown-ts--set-up-inline'."
 
 ;;; View mode:
 
+;;;###autoload
 (define-derived-mode markdown-ts-view-mode
   nil ; Intentionally left blank.
   "Markdown View"
-  "Major mode for read-only viewing Markdown using tree-sitter grammar.
-This is an experimental mode that has a number of unresolved issues,
-therefore Emacs does not yet enable it by default."
+  "Major mode for read-only viewing Markdown using tree-sitter grammar."
+  ;; `markdown-ts-mode' is manually added as a parent to avoid
+  ;; invoking its initialization before we set override variables.
   :after-hook (markdown-ts--apply-settings)
-  ;; `markdown-ts-mode' is manually added as a parent to avoid invoking
-  ;; its initialization before we set override variables.
   (setq-local markdown-ts-menu-bar-show nil)
   (setq-local markdown-ts-hide-markup t)
   (setq-local markdown-ts-inline-images t)
@@ -5510,6 +5643,7 @@ therefore Emacs does not yet enable it by default."
 
 ;;; Mode utilities:
 
+;;;###autoload
 (defun markdown-ts-buffer-string ()
   "Like `buffer-string', and convert overlay properties to text properties."
   (let ((str (buffer-string)))
@@ -5688,6 +5822,7 @@ If non-nil and `point' is in a table, enable
          (remove-hook 'post-command-hook
                       #'markdown-ts--enable-in-table-mode 'local))))
 
+;;;###autoload
 (defun markdown-ts-mode-maybe ()
   "Enable `markdown-ts-mode' when its grammars are available.
 Also propose to install the grammars when `treesit-enabled-modes'
@@ -5699,6 +5834,15 @@ is t or contains the mode name."
           (memq 'markdown-ts-mode treesit-enabled-modes))
       (markdown-ts-mode)
     (text-mode)))
+
+;;;###autoload
+(when (boundp 'treesit-major-mode-remap-alist)
+  (add-to-list 'auto-mode-alist '("\\.md\\'"        . markdown-ts-mode-maybe))
+  (add-to-list 'auto-mode-alist '("\\.markdown\\'"  . markdown-ts-mode-maybe))
+  (add-to-list 'auto-mode-alist '("\\.mdx\\'"       . markdown-ts-mode-maybe))
+  ;; To be able to toggle between an external package and core ts-mode:
+  (add-to-list 'treesit-major-mode-remap-alist
+               '(markdown-mode . markdown-ts-mode)))
 
 (provide 'markdown-ts-mode)
 ;;; markdown-ts-mode.el ends here

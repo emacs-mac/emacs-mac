@@ -1,6 +1,6 @@
 ;;; gnutls.el --- Support SSL/TLS connections through GnuTLS  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2010-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2010-2027 Free Software Foundation, Inc.
 
 ;; Author: Ted Zlatanov <tzz@lifelogs.com>
 ;; Keywords: comm, tls, ssl, encryption
@@ -255,7 +255,7 @@ For the meaning of the rest of the parameters, see `gnutls-boot-parameters'."
      (setq ret (gnutls-boot process type
                             (append (list :complete-negotiation t)
                                     params)))
-     "boot: %s" params)
+     "boot: %S" params)
 
     (when (gnutls-errorp ret)
       ;; This is an error from the underlying C code.

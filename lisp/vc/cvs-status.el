@@ -1,6 +1,6 @@
 ;;; cvs-status.el --- major mode for browsing `cvs status' output -*- lexical-binding: t -*-
 
-;; Copyright (C) 1999-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1999-2027 Free Software Foundation, Inc.
 
 ;; Author: Stefan Monnier <monnier@iro.umontreal.ca>
 ;; Keywords: pcl-cvs cvs status tree vc tools
@@ -70,12 +70,12 @@
       (save-excursion (re-search-forward "^\n" nil 'move) (point))
       (progn (re-search-backward cvs-status-tags-leader-re nil t)
 	     (forward-line 1))
-      (0 font-lock-comment-face))
+      (0 'font-lock-comment-face))
      (,cvs-status-tag-re
       (save-excursion (re-search-forward "^\n" nil 'move) (point))
       (progn (re-search-backward cvs-status-tags-leader-re nil t)
 	     (forward-line 1))
-      (1 font-lock-function-name-face)))))
+      (1 'font-lock-function-name-face)))))
 (defconst cvs-status-font-lock-defaults
   '(cvs-status-font-lock-keywords t nil nil nil (font-lock-multiline . t)))
 

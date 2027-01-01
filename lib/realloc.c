@@ -1,6 +1,6 @@
 /* realloc() function that is glibc compatible.
 
-   Copyright (C) 1997, 2003-2004, 2006-2007, 2009-2026 Free Software
+   Copyright (C) 1997, 2003-2004, 2006-2007, 2009-2027 Free Software
    Foundation, Inc.
 
    This file is free software: you can redistribute it and/or modify
@@ -27,10 +27,6 @@
 
 #include <errno.h>
 #include <stdckdint.h>
-
-#ifdef __CHERI_PURE_CAPABILITY__
-# include <cheri.h>
-#endif
 
 #ifndef _GL_INLINE_RPL_REALLOC
 
@@ -97,11 +93,6 @@ rpl_realloc (void *p, size_t n)
 # if !HAVE_REALLOC_POSIX
   if (result == NULL)
     errno = ENOMEM;
-# endif
-
-# ifdef __CHERI_PURE_CAPABILITY__
-  if (result != NULL)
-    result = cheri_bounds_set (result, n);
 # endif
 
   return result;

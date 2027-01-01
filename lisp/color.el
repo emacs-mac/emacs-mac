@@ -1,6 +1,6 @@
 ;;; color.el --- Color manipulation library -*- lexical-binding:t -*-
 
-;; Copyright (C) 2010-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2010-2027 Free Software Foundation, Inc.
 
 ;; Authors: Julien Danjou <julien@danjou.info>
 ;;          Drew Adams <drew.adams@oracle.com>
@@ -205,16 +205,16 @@ each element is between 0.0 and 1.0, inclusive."
   "Convert RED GREEN BLUE colors from the sRGB color space to CIE XYZ.
 RED, GREEN and BLUE should be between 0.0 and 1.0, inclusive."
   (let ((r (if (<= red 0.04045)
-               (/ red 12.95)
+               (/ red 12.92)
              (expt (/ (+ red 0.055) 1.055) 2.4)))
         (g (if (<= green 0.04045)
-               (/ green 12.95)
+               (/ green 12.92)
              (expt (/ (+ green 0.055) 1.055) 2.4)))
         (b (if (<= blue 0.04045)
-               (/ blue 12.95)
+               (/ blue 12.92)
              (expt (/ (+ blue 0.055) 1.055) 2.4))))
     (list (+ (* 0.4124564 r) (* 0.3575761 g) (* 0.1804375 b))
-          (+ (* 0.21266729 r) (* 0.7151522 g) (* 0.0721750 b))
+          (+ (* 0.2126729 r) (* 0.7151522 g) (* 0.0721750 b))
           (+ (* 0.0193339 r) (* 0.1191920 g) (* 0.9503041 b)))))
 
 (defun color-xyz-to-srgb (X Y Z)
@@ -436,16 +436,18 @@ Given a color defined in terms of hue, saturation, and luminance
 saturated.  Returns a list (HUE SATURATION LUMINANCE)."
   (list H (color-clamp (+ S (/ percent 100.0))) L))
 
-(defun color-saturate-name (name percent)
+(defun color-saturate-name (name percent &optional digits-per-component)
   "Make a color with a specified NAME more saturated by PERCENT.
 See `color-saturate-hsl'."
   (apply 'color-rgb-to-hex
-	 (apply 'color-hsl-to-rgb
-		(apply 'color-saturate-hsl
-		       (append
-			(apply 'color-rgb-to-hsl
-			       (color-name-to-rgb name))
-			(list percent))))))
+         (append
+	  (apply 'color-hsl-to-rgb
+		 (apply 'color-saturate-hsl
+		        (append
+			 (apply 'color-rgb-to-hsl
+			        (color-name-to-rgb name))
+			 (list percent))))
+          (list digits-per-component))))
 
 (defun color-desaturate-hsl (H S L percent)
   "Make a color less saturated by a specified amount.
@@ -454,10 +456,10 @@ Given a color defined in terms of hue, saturation, and luminance
 saturated.  Returns a list (HUE SATURATION LUMINANCE)."
   (color-saturate-hsl H S L (- percent)))
 
-(defun color-desaturate-name (name percent)
+(defun color-desaturate-name (name percent &optional digits-per-component)
   "Make a color with a specified NAME less saturated by PERCENT.
 See `color-desaturate-hsl'."
-  (color-saturate-name name (- percent)))
+  (color-saturate-name name (- percent) digits-per-component))
 
 (defun color-lighten-hsl (H S L percent)
   "Make a color lighter by a specified amount.
@@ -470,16 +472,21 @@ Returns a list (HUE SATURATION LUMINANCE)."
       (setq p (- (* L (abs p)))))
     (list H S (color-clamp (+ L p)))))
 
-(defun color-lighten-name (name percent)
+(defun color-lighten-name (name percent &optional digits-per-component)
   "Make a color with a specified NAME lighter by PERCENT.
-See `color-lighten-hsl'."
+Optional argument DIGITS-PER-COMPONENT can be either 4 (the default)
+or 2; use the latter if you need a 24-bit specification of a color.
+
+See `color-lighten-hsl' and `color-rgb-to-hex'."
   (apply 'color-rgb-to-hex
-	 (apply 'color-hsl-to-rgb
-		(apply 'color-lighten-hsl
-		       (append
-			(apply 'color-rgb-to-hsl
-			       (color-name-to-rgb name))
-			(list percent))))))
+         (append
+	  (apply 'color-hsl-to-rgb
+		 (apply 'color-lighten-hsl
+		        (append
+			 (apply 'color-rgb-to-hsl
+			        (color-name-to-rgb name))
+			 (list percent))))
+          (list digits-per-component))))
 
 (defun color-darken-hsl (H S L percent)
     "Make a color darker by a specified amount.
@@ -488,10 +495,13 @@ Given a color defined in terms of hue, saturation, and luminance
 Returns a list (HUE SATURATION LUMINANCE)."
   (color-lighten-hsl H S L (- percent)))
 
-(defun color-darken-name (name percent)
+(defun color-darken-name (name percent &optional digits-per-component)
   "Make a color with a specified NAME darker by PERCENT.
-See `color-darken-hsl'."
-  (color-lighten-name name (- percent)))
+Optional argument DIGITS-PER-COMPONENT can be either 4 (the default)
+or 2; use the latter if you need a 24-bit specification of a color.
+
+See `color-darken-hsl' and `color-rgb-to-hex'."
+  (color-lighten-name name (- percent) digits-per-component))
 
 (provide 'color)
 

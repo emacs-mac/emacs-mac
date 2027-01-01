@@ -1,6 +1,6 @@
 ;;; org-element.el --- Parser for Org Syntax         -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2012-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2012-2027 Free Software Foundation, Inc.
 
 ;; Author: Nicolas Goaziou <n.goaziou at gmail dot com>
 ;; Maintainer: Ihor Radchenko <yantar92 at posteo dot net>
@@ -5027,7 +5027,7 @@ If narrowing is in effect, only parse the visible part of the
 buffer.
 
 This function assumes that current major mode is `org-mode'.  When the
-major mode is different, the behaviour is undefined.
+major mode is different, the behavior is undefined.
 
 Optional argument GRANULARITY determines the depth of the
 recursion.  It can be set to the following symbols:

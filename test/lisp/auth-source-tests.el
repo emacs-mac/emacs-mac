@@ -1,6 +1,6 @@
 ;;; auth-source-tests.el --- Tests for auth-source.el  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2015-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2015-2027 Free Software Foundation, Inc.
 
 ;; Author: Damien Cassou <damien@cassou.me>,
 ;;         Nicolas Petton <nicolas@petton.fr>
@@ -94,9 +94,18 @@
                                    . auth-source-macos-keychain-create))))
 
 (ert-deftest auth-source-backend-parse-macos-keychain-internet-default-string ()
-  (auth-source-validate-backend 'macos-keychain-internet
+  (auth-source-validate-backend "macos-keychain-internet"
                                 '((source . "default")
                                   (type . macos-keychain-internet)
+                                  (search-function
+                                   . auth-source-macos-keychain-search)
+                                  (create-function
+                                   . auth-source-macos-keychain-create))))
+
+(ert-deftest auth-source-backend-parse-macos-keychain-generic-default-string ()
+  (auth-source-validate-backend "macos-keychain-generic"
+                                '((source . "default")
+                                  (type . macos-keychain-generic)
                                   (search-function
                                    . auth-source-macos-keychain-search)
                                   (create-function

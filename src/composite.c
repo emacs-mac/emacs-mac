@@ -1,5 +1,5 @@
 /* Composite sequence support.
-   Copyright (C) 2001-2026 Free Software Foundation, Inc.
+   Copyright (C) 2001-2027 Free Software Foundation, Inc.
    Copyright (C) 1999, 2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011
      National Institute of Advanced Industrial Science and Technology (AIST)
      Registration Number H14PRO021
@@ -315,7 +315,7 @@ get_composition_id (ptrdiff_t charpos, ptrdiff_t bytepos, ptrdiff_t nchars,
 	       : ASIZE (key));
 
   if (GLYPH_LEN_MAX < glyph_len)
-    memory_full (SIZE_MAX);
+    memory_full_up ();
 
   /* Register the composition in composition_table.  */
   cmp = xmalloc (sizeof *cmp);
@@ -1535,12 +1535,40 @@ composition_update_it (struct composition_it *cmp_it, ptrdiff_t charpos, ptrdiff
       glyph = LGSTRING_GLYPH (gstring, cmp_it->from);
       cmp_it->nchars = LGLYPH_TO (glyph) + 1 - from;
       cmp_it->nbytes = 0;
-      cmp_it->width = 0;
+      int column_width = 1;  /* for TTY frames */
+      /* Compute column width for GUI frames.  */
+      if (FONT_OBJECT_P (LGSTRING_FONT (gstring))
+	  && cmp_it->parent_it
+	  && cmp_it->parent_it->f)
+	{
+	  struct font *gstring_font = XFONT_OBJECT (LGSTRING_FONT (gstring));
+	  column_width = 0;
+	  /* Use the width of GSTRING's font, if possible. */
+	  if (gstring_font)
+	    {
+	      column_width = gstring_font->average_width;
+	      if (column_width <= 0)
+		column_width = gstring_font->space_width;
+	    }
+	  /* Fall back to the frame's default font width.  */
+	  if (column_width <= 0)
+	    column_width = FRAME_COLUMN_WIDTH (cmp_it->parent_it->f);
+	}
+      cmp_it->width = composition_gstring_width (gstring, cmp_it->from,
+						 cmp_it->to, NULL);
+      /* We need width in column units!  */
+      if (column_width > 1 && cmp_it->width > 0)
+	{
+	  /* Round to the nearest integer.  */
+	  cmp_it->width = (double)cmp_it->width / column_width + 0.5;
+	  /* Non-zero glyph width should yield at least 1 column.  */
+	  cmp_it->width = max (1, cmp_it->width);
+	}
+
       for (i = cmp_it->nchars - 1; i >= 0; i--)
 	{
 	  c = XFIXNUM (LGSTRING_CHAR (gstring, from + i));
 	  cmp_it->nbytes += CHAR_BYTES (c);
-	  cmp_it->width += CHARACTER_WIDTH (c);
 	}
     }
   return c;
@@ -1873,8 +1901,7 @@ composition_adjust_point (ptrdiff_t last_pt, ptrdiff_t new_pt)
     return new_pt;
 
   /* Next check the automatic composition.  */
-  if (! find_automatic_composition (new_pt, (ptrdiff_t) -1, (ptrdiff_t) -1,
-				    &beg, &end, &val, Qnil)
+  if (! find_automatic_composition (new_pt, -1, -1, &beg, &end, &val, Qnil)
       || beg == new_pt)
     return new_pt;
   for (i = 0; i < LGSTRING_GLYPH_LEN (val); i++)
@@ -2074,7 +2101,7 @@ See `find-composition' for more details.  */)
 	    && !NILP (BVAR (current_buffer, enable_multibyte_characters)))
 	   || (!NILP (string) && STRING_MULTIBYTE (string)))
 	  && ! inhibit_auto_composition ()
-	  && find_automatic_composition (from, to, (ptrdiff_t) -1,
+	  && find_automatic_composition (from, to, -1,
 					 &start, &end, &gstring, string))
 	return list3 (make_fixnum (start), make_fixnum (end), gstring);
       return Qnil;
@@ -2083,7 +2110,7 @@ See `find-composition' for more details.  */)
     {
       ptrdiff_t s, e;
 
-      if (find_automatic_composition (from, to, (ptrdiff_t) -1,
+      if (find_automatic_composition (from, to, -1,
 				      &s, &e, &gstring, string)
 	  && (e <= fixed_pos ? e > end : s < start))
 	return list3 (make_fixnum (s), make_fixnum (e), gstring);

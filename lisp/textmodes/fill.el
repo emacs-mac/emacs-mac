@@ -1,6 +1,6 @@
 ;;; fill.el --- fill commands for Emacs  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1985-1986, 1992, 1994-1997, 1999, 2001-2026 Free
+;; Copyright (C) 1985-1986, 1992, 1994-1997, 1999, 2001-2027 Free
 ;; Software Foundation, Inc.
 
 ;; Maintainer: emacs-devel@gnu.org
@@ -95,7 +95,7 @@ With a prefix argument, cancel the fill prefix."
         (setq fill-prefix nil))))
   (if fill-prefix
       (message "fill-prefix: \"%s\"" fill-prefix)
-    (message "fill-prefix cancelled")))
+    (message "fill-prefix canceled")))
 
 (defcustom adaptive-fill-mode t
   "Non-nil means determine a paragraph's fill prefix from its text."
@@ -769,16 +769,18 @@ space does not end a sentence, so don't break a line there."
 
 	;; This is the actual filling loop.
 	(goto-char from)
-	(let (linebeg)
+	(let (linebeg overshot)
           (while (< (point) to)
 	    (setq linebeg (point))
 	    (move-to-column (current-fill-column))
-	    (if (when (and (< (point) to) (< linebeg to))
+            (setq overshot (> (current-column) (current-fill-column)))
+            (if (when (and (or (< (point) to) overshot)
+                           (< linebeg to))
 		  ;; Find the position where we'll break the line.
 		  ;; Use an immediately following space, if any.
 		  ;; However, note that `move-to-column' may overshoot
 		  ;; if there are wide characters (Bug#3234).
-		  (unless (> (current-column) (current-fill-column))
+                  (unless overshot
 		    (forward-char 1))
 		  (fill-move-to-break-point linebeg)
 		  ;; Check again to see if we got to the end of

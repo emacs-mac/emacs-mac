@@ -1,6 +1,6 @@
 ;;; esh-var.el --- handling of variables  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1999-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1999-2027 Free Software Foundation, Inc.
 
 ;; Author: John Wiegley <johnw@gnu.org>
 
@@ -320,9 +320,7 @@ Otherwise, return nil."
         (rest (cdr args)))
     (when (and (stringp head) (string-match setvar head))
       (throw 'eshell-replace-command
-             ;; Copy the let bindings so we don't mutate the original
-             ;; list.
-             `(let ,(copy-tree eshell-local-variable-bindings)
+             `(let ,eshell-local-variable-bindings
                 ,@(let (locals)
                     (while (and (stringp head)
                                 (string-match setvar head))
@@ -595,7 +593,8 @@ Possible variable references are:
                                             (eshell-parse-double-quote)))))))
           (throw 'eshell-incomplete (concat "$" delim)))
         (when name
-          `(eshell-get-variable ,(eval name) indices ,eshell-current-quoted)))))
+          `(eshell-get-variable ,(eshell--eval name) indices
+                                ,eshell-current-quoted)))))
    ((assoc (char-to-string (char-after))
            eshell-variable-aliases-list)
     (forward-char)

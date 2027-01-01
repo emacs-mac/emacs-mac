@@ -1,6 +1,6 @@
 /* Primitive operations on floating point for GNU Emacs Lisp interpreter.
 
-Copyright (C) 1988, 1993-1994, 1999, 2001-2026 Free Software Foundation,
+Copyright (C) 1988, 1993-1994, 1999, 2001-2027 Free Software Foundation,
 Inc.
 
 Author: Wolfgang Rupprecht (according to ack.texi)
@@ -303,7 +303,7 @@ DEFUN ("float", Ffloat, Sfloat, 1, 1, 0,
 }
 
 DEFUN ("logb", Flogb, Slogb, 1, 1, 0,
-       doc: /* Returns largest integer <= the base 2 log of the magnitude of ARG.
+       doc: /* Return largest integer <= the base 2 log of the magnitude of ARG.
 This is the same as the exponent of a float.  */)
   (Lisp_Object arg)
 {
@@ -322,13 +322,13 @@ This is the same as the exponent of a float.  */)
       value = ivalue - 1;
     }
   else if (!FIXNUMP (arg))
-    value = mpz_sizeinbase (*xbignum_val (arg), 2) - 1;
+    value = mpz_bit_width (*xbignum_val (arg)) - 1;
   else
     {
       EMACS_INT i = XFIXNUM (arg);
       if (i == 0)
 	return make_float (-HUGE_VAL);
-      value = elogb (eabs (i));
+      value = stdc_bit_width ((EMACS_UINT) {eabs (i)}) - 1;
     }
 
   return make_fixnum (value);

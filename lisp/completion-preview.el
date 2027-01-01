@@ -1,6 +1,6 @@
 ;;; completion-preview.el --- Preview completion with inline overlay  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2023-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2023-2027 Free Software Foundation, Inc.
 
 ;; Author: Eshel Yaron <me@eshelyaron.com>
 ;; Maintainer: Eshel Yaron <me@eshelyaron.com>
@@ -499,7 +499,12 @@ candidates or if there are multiple matching completions and
          (sort-fn (or (completion-metadata-get md 'cycle-sort-function)
                       (completion-metadata-get md 'display-sort-function)
                       completion-preview-sort-function))
-         (all (let ((completion-lazy-hilit t)
+         (all (let (;; This is somewhat redundant since we also specify
+                    ;; non-nil `lazy-highlight' in
+                    ;; `completion-frontend-properties', but we keep it
+                    ;; for compatibility with backends that do not know
+                    ;; about `completion-frontend-properties' yet.
+                    (completion-lazy-hilit t)
                     ;; FIXME: This does not override styles prescribed
                     ;; by the completion category via
                     ;; e.g. `completion-category-defaults'.
@@ -525,7 +530,9 @@ candidates or if there are multiple matching completions and
 
 (defun completion-preview--capf-wrapper (capf)
   "Translate return value of CAPF to properties for completion preview overlay."
-  (let ((res (ignore-errors (funcall capf))))
+  (let* ((completion-frontend-properties '((no-annotations . t)
+                                           (lazy-highlight . t)))
+         (res (ignore-errors (funcall capf))))
     (and (consp res)
          (not (functionp res))
          (seq-let (beg end table &rest plist) res
@@ -872,6 +879,10 @@ should only be available when the completion preview is active."
    (obsolete "check for `completion-preview-active-mode' instead." "31.1"))
   (buffer-local-value 'completion-preview-active-mode buffer))
 
+(defun completion-preview--turn-off ()
+  "Turn off Completion Preview mode."
+  (completion-preview-mode -1))
+
 ;;;###autoload
 (define-minor-mode completion-preview-mode
   "Show in-buffer completion suggestions in a preview as you type.
@@ -887,8 +898,12 @@ completion suggestion, and \\[completion-preview-prev-candidate] cycles
 backward."
   :lighter " CP"
   (if completion-preview-mode
-      (add-hook 'post-command-hook #'completion-preview--post-command nil t)
+      (progn
+        (add-hook 'post-command-hook #'completion-preview--post-command nil t)
+        ;; See bug#82143.
+        (add-hook 'change-major-mode-hook #'completion-preview--turn-off nil t))
     (remove-hook 'post-command-hook #'completion-preview--post-command t)
+    (remove-hook 'change-major-mode-hook #'completion-preview--turn-off t)
     (when completion-preview-active-mode (completion-preview-active-mode -1))
     (when (timerp completion-preview--timer)
       (cancel-timer completion-preview--timer)

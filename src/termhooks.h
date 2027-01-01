@@ -1,6 +1,6 @@
 /* Parameters and display hooks for terminal devices.
 
-Copyright (C) 1985-1986, 1993-1994, 2001-2026 Free Software Foundation,
+Copyright (C) 1985-1986, 1993-1994, 2001-2027 Free Software Foundation,
 Inc.
 
 This file is part of GNU Emacs.
@@ -422,8 +422,7 @@ struct input_event
   Lisp_Object device;
 };
 
-#define EVENT_INIT(event) (memset (&(event), 0, sizeof (struct input_event)), \
-			   (event).device = Qt)
+#define EVENT_INIT(event) ((event) = (struct input_event) {.device = Qt})
 
 /* Bits in the modifiers member of the input_event structure.
    Note that reorder_modifiers assumes that the bits are in canonical

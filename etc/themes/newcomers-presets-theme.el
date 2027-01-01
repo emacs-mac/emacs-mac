@@ -1,6 +1,6 @@
 ;;; newcomers-presets-theme.el --- Theme of user options for newcomers  -*- lexical-binding:t -*-
 
-;; Copyright (C) 2026 Free Software Foundation, Inc.
+;; Copyright (C) 2026-2027 Free Software Foundation, Inc.
 
 ;; Author: Philip Kaludercic <philipk@posteo.net>
 
@@ -129,14 +129,17 @@ You can use \\[copy-theme-options] to do this."
 ;;;; Editing-related options
  '(electric-pair-mode t)
  '(repeat-mode t)
+ '(set-mark-command-repeat-pop t)       ; Given `repeat-mode'.
  '(delete-selection-mode t)
  '(editorconfig-mode t)
  '(indent-tabs-mode nil)
  '(imenu-auto-rescan t)
  '(view-read-only t)
  '(column-number-mode t)
+ '(kill-do-not-save-duplicates t)
+ '(scroll-error-top-bottom t)
 
-;;;; Directory managment-related options
+;;;; Directory management-related options
  '(dired-auto-revert-buffer t)
  '(dired-mouse-drag-files t)
  '(shell-command-prompt-show-cwd t)
@@ -149,6 +152,7 @@ You can use \\[copy-theme-options] to do this."
  '(vc-find-revision-no-save t)
  '(vc-follow-symlinks t)
  '(vc-use-incoming-outgoing-prefixes t)
+ '(vc-dir-simple-unmark-all-files t)
 
 ;;;; Completion-related options
  '(minibuffer-visible-completions t)
@@ -167,10 +171,12 @@ You can use \\[copy-theme-options] to do this."
 
 ;;;; Frame- and window-related options
  '(frame-inhibit-implied-resize t)
+ '(help-window-select t)
  '(tab-bar-history-mode t)
  ;; FIXME: If you toggle off the theme, without having run any
  ;; tab-related commands, the tab bar remains visible.
  '(tab-bar-show 0)
+ '(window-combination-resize t)
 
 ;;;; Programming-related options
  '(compilation-scroll-output 'first-error))

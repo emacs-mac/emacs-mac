@@ -1,6 +1,6 @@
 ;;; eval-tests.el --- unit tests for src/eval.c      -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2016-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2016-2027 Free Software Foundation, Inc.
 
 ;; Author: Philipp Stephani <phst@google.com>
 
@@ -238,6 +238,10 @@ expressions works for identifiers starting with period."
             (funcall-with-delayed-message
              timeout "timed out"
              (lambda ()
+               ;; Don't use `sit-for', `sleep-for' or similar in this
+               ;; loop.  We want to ensure that
+               ;; `funcall-with-delayed-message' works even if the Lisp
+               ;; code never yields.
                (while (< (float-time) stop))
                (message "finished"))))
           (let ((expected-messages

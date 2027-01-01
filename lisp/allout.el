@@ -1,6 +1,6 @@
 ;;; allout.el --- extensive outline mode for use alone and with other modes  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1992-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1992-2027 Free Software Foundation, Inc.
 
 ;; Author: Ken Manheimer <ken dot manheimer at gmail...>
 ;; Created: Dec 1991 -- first release to usenet
@@ -5512,8 +5512,7 @@ string across LaTeX processing."
                       (concat "\\char" (number-to-string char) "{}"))
                      ((= char ?\n) "\\\\")
                      (t (char-to-string char))))
-	     string
-	     ""))
+	     string))
 ;;;_   > allout-latex-verbatim-quote-curr-line ()
 (defun allout-latex-verbatim-quote-curr-line ()
   "Express line for exact (literal) representation across LaTeX processing.

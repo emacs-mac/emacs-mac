@@ -1,6 +1,6 @@
 ;;; wallpaper.el --- Change the desktop background  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2022-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2022-2027 Free Software Foundation, Inc.
 
 ;; Author: Stefan Kangas <stefankangas@gmail.com>
 ;; Keywords: images
@@ -322,6 +322,7 @@ order in which they appear.")
 Used to set `wallpaper-command'."
   ;; Note: `wallpaper-command' is used by `wallpaper--find-command-args'.
   (prog1 (set-default sym val)
+    (setq wallpaper--current-setter val)
     (set-default 'wallpaper-command-args
                  (wallpaper--find-command-args))))
 

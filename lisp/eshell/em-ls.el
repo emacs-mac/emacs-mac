@@ -1,6 +1,6 @@
 ;;; em-ls.el --- implementation of ls in Lisp  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1999-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1999-2027 Free Software Foundation, Inc.
 
 ;; Author: John Wiegley <johnw@gnu.org>
 
@@ -212,7 +212,7 @@ calling FUNC with FILE as an argument."
 	    (not (eq (aref modes (+ ,index 3)) ?-)))
 	   (t
 	    ;; Otherwise call FUNC.
-	    (,(eval func) ,file)))))
+	    (,(eval func t) ,file)))))
 
 (defcustom eshell-ls-highlight-alist nil
   "This alist correlates test functions to color.

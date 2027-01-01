@@ -1,6 +1,6 @@
 /* Record indices of function doc strings stored in a file. -*- coding: utf-8 -*-
 
-Copyright (C) 1985-1986, 1993-1995, 1997-2026 Free Software Foundation,
+Copyright (C) 1985-1986, 1993-1995, 1997-2027 Free Software Foundation,
 Inc.
 
 This file is part of GNU Emacs.
@@ -546,7 +546,7 @@ the same file name is found in the `doc-directory'.  */)
 	{
 	  #include "buildobj.h"
 	};
-      int i = ARRAYELTS (buildobj);
+      int i = countof (buildobj);
       while (0 <= --i)
 	Vbuild_files = Fcons (build_string (buildobj[i]), Vbuild_files);
     }

@@ -1,5 +1,5 @@
 /* Primitive operations on Lisp data types for GNU Emacs Lisp interpreter.
-   Copyright (C) 1985-1986, 1988, 1993-1995, 1997-2026 Free Software
+   Copyright (C) 1985-1986, 1988, 1993-1995, 1997-2027 Free Software
    Foundation, Inc.
 
 This file is part of GNU Emacs.
@@ -123,8 +123,11 @@ wrong_length_argument (Lisp_Object a1, Lisp_Object a2, Lisp_Object a3)
   if (NILP (a3))
     xsignal2 (Qwrong_length_argument, size1, size2);
   else
-    xsignal3 (Qwrong_length_argument, size1, size2,
-	      make_fixnum (bool_vector_size (a3)));
+    {
+      CHECK_BOOL_VECTOR (a3);
+      xsignal3 (Qwrong_length_argument, size1, size2,
+		make_fixnum (bool_vector_size (a3)));
+    }
 }
 
 AVOID
@@ -1943,7 +1946,7 @@ notify_variable_watchers (Lisp_Object symbol,
       if (SUBRP (watcher))
         {
           Lisp_Object args[] = { symbol, newval, operation, where };
-          funcall_subr (XSUBR (watcher), ARRAYELTS (args), args);
+	  funcall_subr (XSUBR (watcher), countof (args), args);
         }
       else
         calln (watcher, symbol, newval, operation, where);
@@ -2583,7 +2586,7 @@ or a byte-code object.  IDX starts at 0.  */)
       if (idxval < 0 || idxval >= SCHARS (array))
 	args_out_of_range (array, idx);
       if (! STRING_MULTIBYTE (array))
-	return make_fixnum ((unsigned char) SREF (array, idxval));
+	return make_fixnum (SREF (array, idxval));
       idxval_byte = string_char_to_byte (array, idxval);
 
       c = STRING_CHAR (SDATA (array) + idxval_byte);
@@ -3587,7 +3590,7 @@ discarding bits.  */)
       if (c == 0)
 	return value;
 
-      if ((EMACS_INT) -1 >> 1 == -1 && FIXNUMP (value))
+      if ((EMACS_INT) {-1} >> 1 == -1 && FIXNUMP (value))
 	{
 	  EMACS_INT shift = -c;
 	  EMACS_INT result
@@ -3599,10 +3602,10 @@ discarding bits.  */)
   else if (FIXNUMP (value))
     {
       EMACS_INT v = XFIXNUM (value);
-      EMACS_UINT uv = v < 0 ? ~v : v;
-      EMACS_INT lz = stdc_leading_zeros (uv);
+      EMACS_UINT uv = v, uvcomp = v < 0 ? ~uv : uv;
+      EMACS_INT lz = stdc_leading_zeros (uvcomp);
       if (EMACS_INT_WIDTH - FIXNUM_BITS < lz - c)
-	return make_fixnum (v << c);
+	return make_fixnum ((EMACS_INT) {uv << c});
     }
 
   mpz_t const *zval = bignum_integer (&mpz[0], value);

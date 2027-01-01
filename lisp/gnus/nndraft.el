@@ -1,6 +1,6 @@
 ;;; nndraft.el --- draft article access for Gnus  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1995-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1995-2027 Free Software Foundation, Inc.
 
 ;; Author: Lars Magne Ingebrigtsen <larsi@gnus.org>
 ;; Keywords: news
@@ -207,7 +207,7 @@ are generated if and only if they are also in `message-draft-headers'."
     (clear-visited-file-modtime)
     (add-hook 'write-contents-functions #'nndraft-generate-headers nil t)
     (add-hook 'after-save-hook #'nndraft-update-unread-articles nil t)
-    (message-add-action '(nndraft-update-unread-articles)
+    (message-add-action #'nndraft-update-unread-articles
 			'exit 'postpone 'kill)
     article))
 

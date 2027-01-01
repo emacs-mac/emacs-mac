@@ -1,6 +1,6 @@
 @c -*- mode: texinfo; coding: utf-8 -*-
 @c This is part of the GNU Emacs Lisp Reference Manual.
-@c Copyright (C) 1990--2026 Free Software Foundation, Inc.
+@c Copyright (C) 1990--2027 Free Software Foundation, Inc.
 @c See the file elisp.texi for copying conditions.
 @node Control Structures
 @chapter Control Structures
@@ -1487,6 +1487,13 @@ the next element of @var{bindings}, so the variable bindings
 introduced in each one of the @var{bindings} are available in the
 @var{exp}s of the @var{bindings} that follow it, additionally to
 being available in @var{body}.
+@end defmac
+
+@defmac pcase-let*-strict bindings body@dots{}
+Like @code{pcase-let*}, but signals an error if a @var{pattern} does
+not match its corresponding @var{exp}.  For example, this can alert
+you when a value that you would like to destructure is not as
+expected.
 @end defmac
 
 @defmac pcase-dolist (pattern list) body@dots{}

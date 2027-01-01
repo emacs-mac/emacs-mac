@@ -1,6 +1,6 @@
 ;;; textprop-tests.el --- Test suite for text properties. -*- lexical-binding: t -*-
 
-;; Copyright (C) 2015-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2015-2027 Free Software Foundation, Inc.
 
 ;; Author: Wolfgang Jenkner <wjenkner@inode.at>
 ;; Keywords: internal
@@ -118,6 +118,19 @@
       ;; section extending into protected text exempt from
       ;; `inhibit-read-only''s influence towards the end of the buffer.
       (should-error (delete-and-extract-region 26 37)))))
+
+(ert-deftest text-prop-limit-tests ()
+  "Check that invali LIMIT arguments are detected."
+  (with-temp-buffer
+    (insert (make-string 100 ?x))
+    (narrow-to-region 10 (point-max))
+    (should-error
+     (previous-single-char-property-change (point) 'foo nil 1))
+    (should-error
+     (previous-single-char-property-change (point) 'foo nil -1))
+    (goto-char (point-min))
+    (should-error
+     (next-single-char-property-change (point) 'foo nil -1))))
 
 (provide 'textprop-tests)
 ;;; textprop-tests.el ends here

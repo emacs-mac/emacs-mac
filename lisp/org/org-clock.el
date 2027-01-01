@@ -1,6 +1,6 @@
 ;;; org-clock.el --- The time clocking code for Org mode -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2004-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2004-2027 Free Software Foundation, Inc.
 
 ;; Author: Carsten Dominik <carsten.dominik@gmail.com>
 ;; Keywords: outlines, hypermedia, calendar, text
@@ -1211,9 +1211,9 @@ to be CLOCKED OUT."))))
 		   (read-number "Keep how many minutes: " default))
 	      (and (memq ch '(?t ?T))
 		   (floor
-		    (/ (float-time
-			(time-subtract (org-read-date t t) last-valid))
-		       60)))))
+		    (float-time
+		     (time-subtract (org-read-date t t) last-valid))
+		    60))))
 	 (gotback
 	  (and (memq ch '(?g ?G))
 	       (read-number "Got back how many minutes ago: " default)))

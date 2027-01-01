@@ -1,6 +1,6 @@
 /* xfaces.c -- "Face" primitives.
 
-Copyright (C) 1993-1994, 1998-2026 Free Software Foundation, Inc.
+Copyright (C) 1993-1994, 1998-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -458,7 +458,7 @@ DEFUN ("dump-colors", Fdump_colors, Sdump_colors, 0, 0, 0,
 
   putc ('\n', stderr);
 
-  for (i = n = 0; i < ARRAYELTS (color_count); ++i)
+  for (i = n = 0; i < countof (color_count); ++i)
     if (color_count[i])
       {
 	fprintf (stderr, "%3d: %5d", i, color_count[i]);
@@ -539,7 +539,7 @@ static void
 x_free_gc (struct frame *f, GC gc)
 {
   eassert (input_blocked_p ());
-  IF_DEBUG ((--ngcs, eassert (ngcs >= 0)));
+  IF_DEBUG ((eassert (ngcs > 0), ngcs--));
   XFreeGC (FRAME_X_DISPLAY (f), gc);
 }
 
@@ -565,7 +565,7 @@ x_create_gc (struct frame *f, unsigned long mask, Emacs_GC *egc)
 static void
 x_free_gc (struct frame *f, Emacs_GC *gc)
 {
-  IF_DEBUG ((--ngcs, eassert (ngcs >= 0)));
+  IF_DEBUG ((eassert (ngcs > 0), ngcs--));
   xfree (gc);
 }
 
@@ -1139,7 +1139,7 @@ parse_rgb_list (Lisp_Object rgb_list, Emacs_Color *color)
 
 /* Lookup on frame F the color described by the lisp string COLOR.
    The resulting tty color is returned in TTY_COLOR; if STD_COLOR is
-   non-zero, then the `standard' definition of the same color is
+   non-zero, then the standard definition of the same color is
    returned in it.  */
 
 static bool
@@ -1190,11 +1190,12 @@ tty_lookup_color (struct frame *f, Lisp_Object color, Emacs_Color *tty_color,
 
       return true;
     }
-  else if (NILP (Fsymbol_value (Qtty_defined_color_alist)))
-    /* We were called early during startup, and the colors are not
-       yet set up in tty-defined-color-alist.  Don't return a failure
-       indication, since this produces the annoying "Unable to
-       load color" messages in the *Messages* buffer.  */
+  else if (NILP (CDR_SAFE (assq_no_quit (Qtty_color_alist,
+					 FRAME_TERMINAL (f)->param_alist))))
+    /* We were called early during startup, and the colors are not yet
+       set up in the frame's tty-color-alist.  Don't return a failure
+       indication, since this produces the annoying "Unable to load
+       color" messages in the *Messages* buffer.  */
     return true;
   else
     /* tty-color-desc seems to have returned a bad value.  */
@@ -3015,7 +3016,9 @@ merge_face_ref (struct window *w,
 		}
 	      else if (EQ (keyword, QCfont))
 		{
-		  if (FONTP (value))
+		  if (FONTP (value)
+		      /* Font must be open.  */
+		      && !NILP (AREF (value, FONT_TYPE_INDEX)))
 		    to[LFACE_FONT_INDEX] = value;
 		  else
 		    err = true;
@@ -4590,12 +4593,16 @@ lface_equal_p (Lisp_Object *v1, Lisp_Object *v2)
 
 
 DEFUN ("internal-lisp-face-equal-p", Finternal_lisp_face_equal_p,
-       Sinternal_lisp_face_equal_p, 2, 3, 0,
+       Sinternal_lisp_face_equal_p, 2, 4, 0,
        doc: /* True if FACE1 and FACE2 are equal.
 If the optional argument FRAME is given, report on FACE1 and FACE2 in that frame.
 If FRAME is t, report on the defaults for FACE1 and FACE2 (for new frames).
-If FRAME is omitted or nil, use the selected frame.  */)
-  (Lisp_Object face1, Lisp_Object face2, Lisp_Object frame)
+If FRAME is omitted or nil, use the selected frame.
+Optional fourth argument INHERIT, if non-nil, means the faces
+are considered equal if one inherits from the other in a way
+that makes them have the same attributes when used on display.   */)
+  (Lisp_Object face1, Lisp_Object face2, Lisp_Object frame,
+   Lisp_Object inherit)
 {
   bool equal_p;
   struct frame *f;
@@ -4611,6 +4618,47 @@ If FRAME is omitted or nil, use the selected frame.  */)
   lface2 = lface_from_face_name (f, face2, true);
   equal_p = lface_equal_p (XVECTOR (lface1)->contents,
 			   XVECTOR (lface2)->contents);
+
+  if (!(NILP (inherit) || equal_p))
+    {
+      /* The below is a subset of merging the descendant face with its
+         parent(s).  We only consider a direct inheritance (so no FACE1
+         that inherits from some other face which inherits from FACE2),
+         and the values of :inherit that are lists are not considered.
+         This is enough in simple cases such as the line-number-current
+         face that inherits from line-number.  */
+      Lisp_Object attrs1[LFACE_VECTOR_SIZE], attrs2[LFACE_VECTOR_SIZE];
+      int i;
+      memcpy (attrs1, xvector_contents (lface1), sizeof attrs1);
+      memcpy (attrs2, xvector_contents (lface2), sizeof attrs2);
+      /* If either face inherits from the other one, and all the other
+         face attributes of the inheriting face are either unspecified
+         or equal to those of the parent face, consider the faces equal.  */
+      if (EQ (attrs1[LFACE_INHERIT_INDEX], face2))
+	{
+	  equal_p = true;
+	  for (i = 1; i < LFACE_VECTOR_SIZE && equal_p; ++i)
+	    {
+	      if (i == LFACE_INHERIT_INDEX)
+		continue;
+	      equal_p = face_attr_equal_p (attrs1[i], attrs2[i])
+			|| UNSPECIFIEDP (attrs1[i]);
+	    }
+	}
+      else if (EQ (attrs2[LFACE_INHERIT_INDEX], face1))
+	{
+	  equal_p = true;
+	  for (i = 1; i < LFACE_VECTOR_SIZE && equal_p; ++i)
+	    {
+	      if (i == LFACE_INHERIT_INDEX)
+		continue;
+	      equal_p = face_attr_equal_p (attrs1[i], attrs2[i])
+			|| UNSPECIFIEDP (attrs2[i]);
+	    }
+	}
+
+    }
+
   return equal_p ? Qt : Qnil;
 }
 
@@ -5627,7 +5675,6 @@ tty_supports_face_attributes_p (struct frame *f,
       || !UNSPECIFIEDP (attrs[LFACE_STIPPLE_INDEX])
       || !UNSPECIFIEDP (attrs[LFACE_HEIGHT_INDEX])
       || !UNSPECIFIEDP (attrs[LFACE_SWIDTH_INDEX])
-      || !UNSPECIFIEDP (attrs[LFACE_OVERLINE_INDEX])
       || !UNSPECIFIEDP (attrs[LFACE_BOX_INDEX]))
     return false;
 
@@ -5709,6 +5756,16 @@ tty_supports_face_attributes_p (struct frame *f,
 	return false;		/* same as default */
       else
 	test_caps |= TTY_CAP_STRIKE_THROUGH;
+    }
+
+  /* overline */
+  val = attrs[LFACE_OVERLINE_INDEX];
+  if (!UNSPECIFIEDP (val))
+    {
+      if (face_attr_equal_p (val, def_attrs[LFACE_OVERLINE_INDEX]))
+	return false;		/* same as default */
+      else
+	test_caps |= TTY_CAP_OVERLINE;
     }
 
   /* Color testing.  */
@@ -5882,14 +5939,14 @@ Value is ORDER.  */)
 {
   Lisp_Object list;
   int i;
-  int indices[ARRAYELTS (font_sort_order)];
+  int indices[countof (font_sort_order)];
 
   CHECK_LIST (order);
   memset (indices, 0, sizeof indices);
   i = 0;
 
   for (list = order;
-       CONSP (list) && i < ARRAYELTS (indices);
+       CONSP (list) && i < countof (indices);
        list = XCDR (list), ++i)
     {
       Lisp_Object attr = XCAR (list);
@@ -5911,9 +5968,9 @@ Value is ORDER.  */)
       indices[i] = xlfd;
     }
 
-  if (!NILP (list) || i != ARRAYELTS (indices))
+  if (!NILP (list) || i != countof (indices))
     signal_error ("Invalid font sort order", order);
-  for (i = 0; i < ARRAYELTS (font_sort_order); ++i)
+  for (i = 0; i < countof (font_sort_order); ++i)
     if (indices[i] == 0)
       signal_error ("Invalid font sort order", order);
 
@@ -6695,7 +6752,7 @@ static void
 map_tty_color (struct frame *f, struct face *face, Lisp_Object color,
                enum lface_attribute_index idx, bool *defaulted)
 {
-  Lisp_Object frame, def;
+  Lisp_Object frame, alist, def;
   bool foreground_p = idx != LFACE_BACKGROUND_INDEX;
   unsigned long default_pixel =
     foreground_p ? FACE_TTY_DEFAULT_FG_COLOR : FACE_TTY_DEFAULT_BG_COLOR;
@@ -6713,11 +6770,13 @@ map_tty_color (struct frame *f, struct face *face, Lisp_Object color,
 
   if (STRINGP (color)
       && SCHARS (color)
-      && CONSP (Vtty_defined_color_alist)
-      && (def = assoc_no_quit (color, calln (Qtty_color_alist, frame)),
+      && (alist = CDR_SAFE (assq_no_quit (Qtty_color_alist,
+					  FRAME_TERMINAL (f)->param_alist)),
+	  CONSP (alist))
+      && (def = assoc_no_quit (color, alist),
 	  CONSP (def)))
     {
-      /* Associations in tty-defined-color-alist are of the form
+      /* Associations in a terminal's tty-color-alist are of the form
 	 (NAME INDEX R G B).  We need the INDEX part.  */
       pixel = XFIXNUM (XCAR (XCDR (def)));
     }
@@ -6803,6 +6862,8 @@ realize_tty_face (struct face_cache *cache,
     face->tty_reverse_p = true;
   if (!NILP (attrs[LFACE_STRIKE_THROUGH_INDEX]))
     face->tty_strike_through_p = true;
+  if (!NILP (attrs[LFACE_OVERLINE_INDEX]))
+    face->tty_overline_p = true;
 
   /* Text underline.  */
   underline = attrs[LFACE_UNDERLINE_INDEX];
@@ -7150,6 +7211,8 @@ face_for_overlay_string (struct window *w, ptrdiff_t pos,
     return DEFAULT_FACE_ID;
 
   /* Begin with attributes from the default face.  */
+  if (FRAME_FACE_CACHE (f)->used == 0)
+    recompute_basic_faces (f);
   default_face = FACE_FROM_ID (f, lookup_basic_face (w, f, DEFAULT_FACE_ID));
   memcpy (attrs, default_face->lface, sizeof attrs);
 
@@ -7218,7 +7281,11 @@ face_at_string_position (struct window *w, Lisp_Object string,
 
   base_face = FACE_FROM_ID_OR_NULL (f, base_face_id);
   if (!base_face)
-    base_face = FACE_FROM_ID (f, lookup_basic_face (w, f, DEFAULT_FACE_ID));
+    {
+      if (FRAME_FACE_CACHE (f)->used == 0)
+	recompute_basic_faces (f);
+      base_face = FACE_FROM_ID (f, lookup_basic_face (w, f, DEFAULT_FACE_ID));
+    }
 
   /* Optimize the default case that there is no face property.  */
   if (NILP (prop)
@@ -7415,7 +7482,7 @@ DEFUN ("dump-face", Fdump_face, Sdump_face, 0, 1, 0, doc: /* */)
       int i;
 
       fputs ("font selection order: ", stderr);
-      for (i = 0; i < ARRAYELTS (font_sort_order); ++i)
+      for (i = 0; i < countof (font_sort_order); ++i)
 	fprintf (stderr, "%d ", font_sort_order[i]);
       putc ('\n', stderr);
 
@@ -7637,9 +7704,8 @@ syms_of_xfaces (void)
   DEFSYM (Qtty_color_standard_values, "tty-color-standard-values");
   DEFSYM (Qtty_color_by_index, "tty-color-by-index");
 
-  /* The name of the function used to compute colors on TTYs.  */
+  /* The name of the terminal parameter holding colors on TTYs.  */
   DEFSYM (Qtty_color_alist, "tty-color-alist");
-  DEFSYM (Qtty_defined_color_alist, "tty-defined-color-alist");
 
   Vface_alternative_font_family_alist = Qnil;
   staticpro (&Vface_alternative_font_family_alist);
@@ -7702,11 +7768,6 @@ This stipple pattern is used on monochrome displays
 instead of shades of gray for a face background color.
 See `set-face-stipple' for possible values for this variable.  */);
   Vface_default_stipple = build_string ("gray3");
-
-  DEFVAR_LISP ("tty-defined-color-alist", Vtty_defined_color_alist,
-   doc: /* An alist of defined terminal colors and their RGB values.
-See the docstring of `tty-color-alist' for the details.  */);
-  Vtty_defined_color_alist = Qnil;
 
   DEFVAR_LISP ("scalable-fonts-allowed", Vscalable_fonts_allowed,
 	       doc: /* Allowed scalable fonts.

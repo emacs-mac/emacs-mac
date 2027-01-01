@@ -1,6 +1,6 @@
 ;;; hideshow.el --- Minor mode to hide/show comment or code blocks  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1994-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1994-2027 Free Software Foundation, Inc.
 
 ;; Author: Thien-Thi Nguyen <ttn@gnu.org>
 ;;      Dan Nicolaescu <dann@gnu.org>
@@ -334,13 +334,15 @@ comments too."
 (defcustom hs-hide-block-behavior 'after-bol
   "How hideshow should hide a block.
 If set to `after-bol', hide the innermost block to which the current
-line belongs.  If set to `after-point', hide the block after point.
+line belongs.
 
-This affects only the `hs-hide-block', `hs-cycle', `hs-hide-level' and
+If set to `after-cursor', hide the block after cursor position.
+
+This only has effect in `hs-hide-block', `hs-cycle', `hs-hide-level' and
 `hs-toggle-hiding' commands."
   :type
   '(choice
-    (const :tag "Hide the block after point" after-point)
+    (const :tag "Hide the block after cursor" after-cursor)
     (const :tag "Hide the block after beginning of current line" after-bol))
   :version "31.1")
 
@@ -1418,20 +1420,24 @@ Argument E should be the event that triggered this action."
 (defun hs-indicator-mouse-toggle-hiding (event)
   "Toggle block hiding with indicators."
   (interactive "e")
-  (hs-life-goes-on
-   (when hs-show-indicators
-     (when (mouse-event-p event)
-       (mouse-set-point event))
-     (let* ((overlays (save-excursion
-                        (goto-char (posn-point (event-end event)))
-                        (overlays-in (pos-bol) (pos-eol))))
-            (pos (catch 'hs--indicator-ov
-                   (dolist (ov overlays)
-                     (when-let* ((ov (overlay-get ov 'hs-indicator-block-start)))
-                       (throw 'hs--indicator-ov ov))))))
-       (when pos
-         (goto-char pos)
-         (hs-toggle-hiding))))))
+  ;; bug#82007 `hs-life-goes-on' is not useful here because it cannot
+  ;; toggle the block visibility when the point is in another buffer,
+  ;; also it is redundant because hs-toggle-hiding already uses it and
+  ;; the indicators are removed after hs-minor-mode is disabled.
+  (save-excursion
+    (when hs-show-indicators
+      (when (mouse-event-p event)
+        (mouse-set-point event))
+      (let* ((overlays (save-excursion
+                         (goto-char (posn-point (event-end event)))
+                         (overlays-in (pos-bol) (pos-eol))))
+             (pos (catch 'hs--indicator-ov
+                    (dolist (ov overlays)
+                      (when-let* ((ov (overlay-get ov 'hs-indicator-block-start)))
+                        (throw 'hs--indicator-ov ov))))))
+        (when pos
+          (goto-char pos)
+          (hs-toggle-hiding))))))
 
 (defun hs-hide-initial-comment-block ()
   "Hide the first block of comments in a file.

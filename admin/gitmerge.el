@@ -1,6 +1,6 @@
 ;;; gitmerge.el --- help merge one Emacs branch into another  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2010-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2010-2027 Free Software Foundation, Inc.
 
 ;; Authors: David Engster <deng@randomsample.de>
 ;;          Stefan Monnier <monnier@iro.umontreal.ca>
@@ -597,6 +597,7 @@ Branch FROM will be prepended to the list."
   (setq-local truncate-lines t)
   (setq-local font-lock-defaults '(gitmerge-mode-font-lock-keywords)))
 
+;;;###autoload
 (defun gitmerge (from)
   "Merge from branch FROM into `default-directory'."
   (interactive

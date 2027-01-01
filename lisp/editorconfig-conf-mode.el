@@ -1,6 +1,6 @@
 ;;; editorconfig-conf-mode.el --- Major mode for editing .editorconfig files  -*- lexical-binding: t -*-
 
-;; Copyright (C) 2011-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2011-2027 Free Software Foundation, Inc.
 
 ;; Author: EditorConfig Team <editorconfig@googlegroups.com>
 ;; Package: editorconfig
@@ -74,18 +74,18 @@
            "utf-16be"
            "utf-16le"))
         (font-lock-value
-         '(("^[ \t]*\\[\\(.+?\\)\\]" 1 font-lock-type-face)
-           ("^[ \t]*\\(.+?\\)[ \t]*[=:]" 1 font-lock-variable-name-face))))
+         '(("^[ \t]*\\[\\(.+?\\)\\]" 1 'font-lock-type-face)
+           ("^[ \t]*\\(.+?\\)[ \t]*[=:]" 1 'font-lock-variable-name-face))))
 
     ;; Highlight all key values
     (dolist (key-value key-value-list)
       (push `(,(format "[=:][ \t]*\\(%s\\)\\([ \t]\\|$\\)" key-value)
-              1 font-lock-constant-face)
+              1 'font-lock-constant-face)
             font-lock-value))
     ;; Highlight all key properties
     (dolist (key-property key-property-list)
       (push `(,(format "^[ \t]*\\(%s\\)[ \t]*[=:]" key-property)
-              1 font-lock-builtin-face)
+              1 'font-lock-builtin-face)
             font-lock-value))
 
     (conf-mode-initialize "#" font-lock-value)))

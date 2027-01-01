@@ -1,6 +1,6 @@
 ;;; eww.el --- Emacs Web Wowser  -*- lexical-binding:t -*-
 
-;; Copyright (C) 2013-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2013-2027 Free Software Foundation, Inc.
 
 ;; Author: Lars Magne Ingebrigtsen <larsi@gnus.org>
 ;; Keywords: html
@@ -101,16 +101,17 @@ no parameters) that returns a directory name."
 ;;;###autoload
 (defcustom eww-suggest-uris
   '(eww-links-at-point
-    thing-at-point-url-at-point
+    eww-uri-at-point
     eww-current-url
     eww-bookmark-urls)
   "List of functions called to form the list of default URIs for `eww'.
-Each of the elements is a function returning either a string or a list
-of strings.  The results will be joined into a single list with
-duplicate entries (if any) removed."
-  :version "30.1"
+Each of the elements is a function of no arguments returning either a
+string or a list of strings.  The results will be joined into a single
+list with duplicate entries (if any) removed."
+  :version "32.1"
   :type 'hook
   :options '(eww-links-at-point
+             eww-uri-at-point
              thing-at-point-url-at-point
              eww-current-url
              eww-bookmark-urls))
@@ -686,6 +687,12 @@ The renaming scheme is performed in accordance with
     (when rename-string
       (rename-buffer rename-string t))))
 
+(defun eww-parse-target (target)
+  "Separate TARGET from its optional text fragments."
+  (when (stringp target)
+    (string-match "\\([^:]*\\)\\(:~:\\)?\\(.*\\)" target)
+    (cons (match-string 1 target) (match-string 3 target))))
+
 (defun eww-render (status url &optional point buffer encode)
   (let* ((headers (eww-parse-headers))
 	 (content-type
@@ -699,7 +706,8 @@ The renaming scheme is performed in accordance with
 			(eww-detect-charset (eww-html-p (car content-type)))
 			"utf-8"))))
 	 (data-buffer (current-buffer))
-	 (shr-target-id (url-target (url-generic-parse-url url)))
+         (full-target (eww-parse-target (url-target (url-generic-parse-url url))))
+         (shr-target-id (car full-target))
 	 last-coding-system-used)
     (let ((redirect (plist-get status :redirect)))
       (when redirect
@@ -1104,6 +1112,13 @@ This replaces the region with the preprocessed HTML."
   (seq-filter #'stringp
 	      (list (get-text-property (point) 'shr-url)
 	            (get-text-property (point) 'image-url))))
+
+(defun eww-uri-at-point ()
+  "Trivial wrapper around `thing-at-point' for URLs.
+Its advantage over `thing-at-point-url-at-point' is that it supports
+buffer-local providers for `thing-at-point', and falls back
+on `thing-at-point-url-at-point' if none of them finds a URL."
+  (thing-at-point 'url t))
 
 (defun eww-view-source ()
   "View the HTML source code of the current page."
@@ -3059,28 +3074,57 @@ Otherwise, the restored buffer will contain a prompt to do so by using
 
 (put 'eww-bookmark-jump 'bookmark-handler-type "EWW")
 
-(provide 'eww)
-
 ;;; Alternate links (RSS and Atom feeds, etc.)
 
 (defun eww--alternate-urls (dom &optional base)
-  "Return an alist of alternate links in DOM.
+  "Return a list of alternate links in DOM.
 
-Each element is a list of the form (URL TYPE TITLE) where URL is
-the href attribute of the link expanded relative to BASE, TYPE is
-its type attribute, and TITLE is its title attribute.  If any of
-these attributes is absent, the corresponding element is nil."
-  (let ((alternates
-         (seq-filter
-          (lambda (attrs) (string= (alist-get 'rel attrs)
-                                   "alternate"))
-          (mapcar #'dom-attributes (dom-by-tag dom 'link)))))
-    (mapcar (lambda (alternate)
-              (list (url-expand-file-name (alist-get 'href alternate)
-                                          base)
-                    (alist-get 'type  alternate)
-                    (alist-get 'title alternate)))
-            alternates)))
+Each element is a string URL, which is the href attribute of the link,
+expanded relative to BASE.  Each URL string has text properties \\+`type'
+which is the link's type attribute, and \\+`title', its title attribute."
+  (seq-keep
+   (lambda (link)
+     (let ((attrs (dom-attributes link)))
+       (when (equal (alist-get 'rel attrs) "alternate")
+         (propertize
+          (url-expand-file-name (alist-get 'href attrs) base)
+          'type  (alist-get 'type attrs)
+          'title (or (alist-get 'title attrs) "")))))
+   (dom-by-tag dom 'link)))
+
+(defun eww--alternate-urls-affixation (urls)
+  (let ((url-max-width
+         (seq-max (cons 0 (mapcar #'string-pixel-width urls))))
+        (title-max-width
+         (seq-max
+          (cons 0 (mapcar
+                   (lambda (url)
+                     (string-pixel-width (get-text-property 0 'title url)))
+                   urls))))
+        (sep-width (string-pixel-width " ")))
+    (mapcar
+     (lambda (url)
+       (let ((title (get-text-property 0 'title url)))
+         (list
+          url ""
+          (propertize
+           (concat
+            (propertize
+             " " 'display
+             `( space :width
+                (,(+ sep-width
+                     (- url-max-width (string-pixel-width url))))))
+            title
+            (when-let* ((type (get-text-property 0 'type url)))
+              (concat
+               (propertize
+                " " 'display
+                `( space :width
+                   (,(+ sep-width
+                        (- title-max-width (string-pixel-width title))))))
+               "[" type "]")))
+           'face 'completions-annotations))))
+     urls)))
 
 (defun eww-read-alternate-url ()
   "Get the URL of an alternate link of this page.
@@ -3088,46 +3132,17 @@ these attributes is absent, the corresponding element is nil."
 If there is just one alternate link, return its URL.  If there
 are multiple alternate links, prompt for one in the minibuffer
 with completion.  If there are none, return nil."
-  (when-let* ((alternates (eww--alternate-urls
-                           (plist-get eww-data :dom)
-                           (plist-get eww-data :url))))
-    (let ((url-max-width
-           (seq-max (mapcar #'string-pixel-width
-                            (mapcar #'car alternates))))
-          (title-max-width
-           (seq-max (mapcar #'string-pixel-width
-                            (mapcar #'caddr alternates))))
-          (sep-width (string-pixel-width " ")))
-      (if (cdr alternates)
-            (completing-read
-             "Alternate URL: "
-             (completion-table-with-metadata
-              alternates
-              `((annotation-function
-                 . ,(lambda (feed)
-                      (let* ((attrs (alist-get feed
-                                               alternates
-                                               nil
-                                               nil
-                                               #'string=))
-                             (type (car attrs))
-                             (title (cadr attrs)))
-                        (concat
-                         (propertize " " 'display
-                                     `(space :align-to
-                                             (,(+ sep-width
-                                                  url-max-width))))
-                         title
-                         (when type
-                           (concat
-                            (propertize " " 'display
-                                        `(space :align-to
-                                                (,(+ (* 2 sep-width)
-                                                     url-max-width
-                                                     title-max-width))))
-                            "[" type "]"))))))))
-             nil t)
-        (caar alternates)))))
+  (when-let* ((alts (eww--alternate-urls (plist-get eww-data :dom)
+                                         (plist-get eww-data :url))))
+    (if (cdr alts)
+        ;; Multiple alternate links, prompt the user to select one.
+        (completing-read
+         "Alternate URL: "
+         (completion-table-with-metadata
+          alts `((affixation-function . eww--alternate-urls-affixation)))
+         nil t)
+      ;; Just one alternate link, return it without prompting.
+      (car alts))))
 
 (defun eww-copy-alternate-url ()
   "Copy the alternate URL of the current page into the kill ring.
@@ -3143,4 +3158,5 @@ version or an RSS feed."
         (message "Copied %s to kill ring" url))
     (user-error "No alternate links found on this page!")))
 
+(provide 'eww)
 ;;; eww.el ends here

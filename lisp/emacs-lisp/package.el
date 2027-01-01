@@ -1,6 +1,6 @@
 ;;; package.el --- Simple package system for Emacs  -*- lexical-binding:t -*-
 
-;; Copyright (C) 2007-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2007-2027 Free Software Foundation, Inc.
 
 ;; Author: Tom Tromey <tromey@redhat.com>
 ;;         Daniel Hackney <dan@haxney.org>
@@ -1860,7 +1860,7 @@ Used to populate `package-selected-packages'."
   "Set `package-selected-packages' to VALUE.
 During initialization, we record VALUE but to not persist it using
 Customize, to avoid overwriting configurations that haven't yet been
-loaded.  After initisation we update the user option directly."
+loaded.  After initialization we update the user option directly."
   (when (or value after-init-time)
     ;; It is valid to set it to nil, for example when the last package
     ;; is uninstalled.  But it shouldn't be done at init time, to avoid
@@ -3041,7 +3041,7 @@ Helper function for `describe-package'."
 
       ;; Insert news if available.
       (when news
-        (insert "\n" (make-separator-line) "\n"
+        (insert (make-separator-line)
                 (propertize "* News" 'face 'package-help-section-name)
                 "\n\n")
         (insert-file-contents news))
@@ -4906,6 +4906,10 @@ find FILE."
 ;; byte-compile-warnings: (not make-local)
 ;; End:
 "))
+    (with-demoted-errors "%S"
+      ;; The `.elc' file is now stale.  Remove it so it doesn't affect
+      ;; its own compilation or lingers in case of compilation failure.
+      (delete-file (concat package-quickstart-file "c")))
     ;; FIXME: Do it asynchronously in an Emacs subprocess, and
     ;; don't show the byte-compiler warnings.
     (byte-compile-file package-quickstart-file)))

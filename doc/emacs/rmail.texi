@@ -1,5 +1,5 @@
 @c This is part of the Emacs manual.
-@c Copyright (C) 1985--1987, 1993--1995, 1997, 2001--2026 Free Software
+@c Copyright (C) 1985--1987, 1993--1995, 1997, 2001--2027 Free Software
 @c Foundation, Inc.
 @c See file emacs.texi for copying conditions.
 @node Rmail
@@ -450,6 +450,10 @@ the @kbd{i} (@code{rmail-input}) command in Rmail.  This visits the file
 in Rmail mode.  You can use @kbd{M-x rmail-input} even when not in
 Rmail, but it is easier to type @kbd{C-u M-x rmail}, which does the
 same thing.
+
+  Files named @file{RMAIL} or ending in @file{.rmail} are visited in
+Rmail mode automatically by ordinary file-visiting commands, such as
+@kbd{C-x C-f}.
 
   The file you read with @kbd{i} should normally be a valid mbox file.
 If it is not, Rmail tries to convert its text to mbox format, and

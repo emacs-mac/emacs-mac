@@ -1,6 +1,6 @@
 ;;; supercite.el --- minor mode for citing mail and news replies  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1993-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1993-2027 Free Software Foundation, Inc.
 
 ;; Author: 1993 Barry A. Warsaw <bwarsaw@python.org>
 ;; Maintainer: emacs-devel@gnu.org
@@ -971,7 +971,7 @@ example: (sc-attribs-chop-namestring \"John Xavier Doe\")
    (lambda (name)
      (if (< 0 (length name))
 	 (substring name 0 1)))
-   namelist ""))
+   namelist))
 
 (defun sc-guess-attribution (&optional string)
   "Guess attribution string on current line.

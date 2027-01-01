@@ -1,6 +1,6 @@
 ;;; tpu-edt.el --- Emacs emulating TPU emulating EDT  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1993-1995, 2000-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1993-1995, 2000-2027 Free Software Foundation, Inc.
 
 ;; Author: Rob Riepel <riepel@networking.stanford.edu>
 ;; Version: 4.5
@@ -881,7 +881,7 @@ if no region is selected."
   (interactive)
   (cond (overwrite-mode
 	 (tpu-local-set-key "\177" tpu-saved-delete-func)
-	 (overwrite-mode 0))
+	 (overwrite-mode -1))
 	(t
 	 (setq tpu-saved-delete-func (local-key-binding "\177"))
 	 (tpu-local-set-key "\177" 'picture-backward-clear-column)

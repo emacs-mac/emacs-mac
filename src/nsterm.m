@@ -1,6 +1,6 @@
 /* NeXT/Open/GNUstep / macOS communication module.      -*- coding: utf-8 -*-
 
-Copyright (C) 1989, 1993-1994, 2005-2006, 2008-2026 Free Software
+Copyright (C) 1989, 1993-1994, 2005-2006, 2008-2027 Free Software
 Foundation, Inc.
 
 This file is part of GNU Emacs.
@@ -2675,7 +2675,7 @@ ns_convert_key (unsigned code)
     Internal call used by NSView-keyDown.
    -------------------------------------------------------------------------- */
 {
-  const unsigned last_keysym = ARRAYELTS (convert_ns_to_X_keysym);
+  const unsigned last_keysym = countof (convert_ns_to_X_keysym);
   unsigned keysym;
   /* An array would be faster, but less easy to read.  */
   for (keysym = 0; keysym < last_keysym; keysym += 2)
@@ -2881,7 +2881,6 @@ ns_scroll_run (struct window *w, struct run *run)
 
   NSTRACE ("ns_scroll_run");
 
-  /* begin copy from other terms */
   /* Get frame-relative bounding box of the text display area of W,
      without mode lines.  Include in this box the left and right
      fringe of W.  */
@@ -2899,6 +2898,15 @@ ns_scroll_run (struct window *w, struct run *run)
 	height = bottom_y - from_y;
       else
 	height = run->height;
+
+      /* If the destination is off the top of the current window, don't
+	 draw over the window above.  */
+      if (to_y < y) {
+	int d = y - to_y;
+	height -= d;
+	to_y += d;
+	from_y += d;
+      }
     }
   else
     {
@@ -2909,7 +2917,6 @@ ns_scroll_run (struct window *w, struct run *run)
       else
 	height = run->height;
     }
-  /* end copy from other terms */
 
   if (height == 0)
       return;
@@ -5053,6 +5060,7 @@ ns_send_appdefined (int value)
   if (send_appdefined)
     {
       NSEvent *nxev;
+      NSWindow *dest;
 
       /* We only need one NX_APPDEFINED event to stop NXApp from running.  */
       send_appdefined = NO;
@@ -5065,11 +5073,28 @@ ns_send_appdefined (int value)
           timed_entry = nil;
         }
 
+      /* Address the event to a window that actually exists.  With no main
+         window -- miniaturized, or mid handover of key/main status -- the
+         window number would be 0 and AppKit would silently discard the
+         event.  That is fatal here: send_appdefined has just been cleared
+         and timed_entry invalidated, so nothing would ever end [NSApp run]
+         again, and Emacs would hang forever with its UI unresponsive.  */
+      dest = [NSApp mainWindow];
+      if (dest == nil)
+        dest = [NSApp keyWindow];
+      if (dest == nil)
+        for (NSWindow *cand in [NSApp windows])
+          if ([cand windowNumber] > 0)
+            {
+              dest = cand;
+              break;
+            }
+
       nxev = [NSEvent otherEventWithType: NSEventTypeApplicationDefined
                                 location: NSMakePoint (0, 0)
                            modifierFlags: 0
                                timestamp: 0
-                            windowNumber: [[NSApp mainWindow] windowNumber]
+                            windowNumber: [dest windowNumber]
                                  context: [NSApp context]
                                  subtype: 0
                                    data1: value
@@ -5201,7 +5226,7 @@ ns_read_socket (struct terminal *terminal, struct input_event *hold_quit)
 static int
 ns_select_1 (int nfds, fd_set *readfds, fd_set *writefds,
 	     fd_set *exceptfds, struct timespec *timeout,
-	     sigset_t *sigmask, BOOL run_loop_only)
+	     sigset_t *sigmask)
 /* --------------------------------------------------------------------------
      Replacement for select, checking for events
    -------------------------------------------------------------------------- */
@@ -5258,7 +5283,7 @@ ns_select_1 (int nfds, fd_set *readfds, fd_set *writefds,
      There must be something about running external processes like
      tramp that interferes with the modal menu code.
 
-     See bugs 24472, 37557, 37922.  */
+     See bugs 24472, 37557, 37299.  */
 
   // [outerpool release];
   // outerpool = [[NSAutoreleasePool alloc] init];
@@ -5367,7 +5392,7 @@ ns_select (int nfds, fd_set *readfds, fd_set *writefds,
 	   sigset_t *sigmask)
 {
   return ns_select_1 (nfds, readfds, writefds, exceptfds,
-		      timeout, sigmask, NO);
+		      timeout, sigmask);
 }
 
 #ifdef HAVE_PTHREAD
@@ -5839,6 +5864,13 @@ ns_displays_reconfigured (CGDirectDisplayID display,
 			  CGDisplayChangeSummaryFlags flags,
 			  void *user_info)
 {
+  /* This is the "hey we're about to start changing the display setup"
+     flag.  Return early, otherwise the display querying below will get
+     inconsistent results.  We get another callback once the
+     reconfiguration has finished.  */
+  if (flags & kCGDisplayBeginConfigurationFlag)
+    return;
+
   struct input_event ie;
   union buffered_input_event *ev;
   Lisp_Object new_monitors;
@@ -6177,8 +6209,10 @@ ns_term_init (Lisp_Object display_name)
 
 #ifdef NS_IMPL_COCOA
   /* Begin listening for display reconfiguration, so we can run the
-     appropriate hooks.  FIXME: is this called when the resolution of
-     a monitor changes?  */
+     appropriate hooks.  Reconfiguration is normally adding or removing
+     a monitor.  The registered callback is also called when the
+     resolution, scaling, refresh rate, pixel encoding, or color depth
+     of a monitor changes.  */
 
   CGDisplayRegisterReconfigurationCallback (ns_displays_reconfigured,
 					    NULL);
@@ -7176,7 +7210,7 @@ ns_create_font_panel_buttons (id target, SEL select, SEL cancel_action)
 	 && [[fm fontPanel: YES] isVisible]
 #endif
 	 )
-    ns_select_1 (0, NULL, NULL, NULL, &timeout, NULL, YES);
+    ns_select_1 (0, NULL, NULL, NULL, &timeout, NULL);
   unblock_input ();
 
   if (font_panel_result)
@@ -8293,7 +8327,10 @@ ns_in_echo_area (void)
             old_title = 0;
           }
       }
-    else if (fs_state == FULLSCREEN_NONE && ! maximizing_resize
+    /* Redraw the window title with new dimensions only when actively
+       being resized by a user.  */
+    else if ([[self window] inLiveResize]
+	     && fs_state == FULLSCREEN_NONE && ! maximizing_resize
              && [[self window] title] != NULL)
       {
         char *size_title;
@@ -9339,6 +9376,16 @@ static void cancel_ns_deferred_UAZoomChangeFocus_timer ()
   NSTRACE_RECT ("Source", srcRect);
   NSTRACE_POINT ("Destination", dest);
 
+  /* If the destination is off the top of the pixel buffer, fix the
+     source and destination to copy only to y = 0.  */
+  if (dest.y < 0)
+    {
+      int d = dest.y;
+      dest.y = 0;
+      srcRect.origin.y -= d;
+      srcRect.size.height += d;
+    }
+
   NSRect dstRect = NSMakeRect (dest.x, dest.y, NSWidth (srcRect),
                                NSHeight (srcRect));
 
@@ -9958,7 +10005,7 @@ static void cancel_ns_deferred_UAZoomChangeFocus_timer ()
 
 #ifdef NS_IMPL_COCOA
 #if MAC_OS_X_VERSION_MIN_REQUIRED < 1070
-      if ([ourView respondsToSelector:@selector (toggleFullScreen)])
+      if ([ourView respondsToSelector:@selector (toggleFullScreen:)])
 #endif
           /* If we are the descendent of a fullscreen window and we
              have no new parent, go fullscreen.  */
@@ -9983,7 +10030,7 @@ static void cancel_ns_deferred_UAZoomChangeFocus_timer ()
 
 #ifdef NS_IMPL_COCOA
 #if MAC_OS_X_VERSION_MIN_REQUIRED < 1070
-      if ([ourView respondsToSelector:@selector (toggleFullScreen)])
+      if ([ourView respondsToSelector:@selector (toggleFullScreen:)])
 #endif
 	/* Child frames must not be fullscreen.  */
 	if ([ourView fsIsNative] && [ourView isFullscreen])

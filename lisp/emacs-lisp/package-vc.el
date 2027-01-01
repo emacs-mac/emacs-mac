@@ -1,6 +1,6 @@
 ;;; package-vc.el --- Manage packages from VC checkouts     -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2022-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2022-2027 Free Software Foundation, Inc.
 
 ;; Author: Philip Kaludercic <philipk@posteo.net>
 ;; Maintainer: Philip Kaludercic <philipk@posteo.net>
@@ -541,7 +541,7 @@ building documentation and marking the package as installed."
                 (plist-get pkg-spec :ignored-files)
                 "\\|")
              regexp-unmatchable))
-          (deps '()))
+          (deps '()) (supplied '()))
       (dolist (file (directory-files lisp-dir t "\\.el\\'" t))
         (unless (string-match-p ignored-files file)
           (with-temp-buffer
@@ -552,9 +552,23 @@ building documentation and marking the package as installed."
                 package-read-from-string
                 lm--prepare-package-dependencies
                 (nconc deps)
-                (setq deps))))))
+                (setq deps)))
+            (when (lm-version)
+              ;; Heuristic to address bug#81908: If another file in the
+              ;; checkout matches the name of a dependency, remember
+              ;; this to avoid downloading a tarball later.
+              (push (file-name-base file) supplied)))))
       (dolist (dep deps)
         (cl-callf version-to-list (cadr dep)))
+      ;; After scraping all the files for dependencies, we note not to
+      ;; depend on the package itself or any other packages the
+      ;; heuristic above detected that the checkout already provides.
+      ;; These issues occur when multiple packages are developed inside
+      ;; a single repository.
+      (setq deps (seq-difference deps (cons (package-desc-name pkg-desc)
+                                            supplied)
+                                 (lambda (file pkg)
+                                   (string= (car pkg) file))))
       (setf (package-desc-reqs pkg-desc) deps)
       (setf missing (package-vc-install-dependencies (delete-dups deps)))
       (setf missing (delq (assq (package-desc-name pkg-desc)
@@ -725,7 +739,25 @@ attribute in PKG-SPEC."
     ;; Check out the latest release if requested
     (when (eq rev :last-release)
       (if-let* ((release-rev (package-vc--release-rev pkg-desc)))
-          (vc-retrieve-tag dir release-rev)
+          (progn
+            (vc-retrieve-tag dir release-rev)
+            (when-let* ((vers (version-to-list
+                               (lm-package-version (package-vc--main-file pkg-desc))))
+                        (prev-desc (package-get-descriptor
+                                    name 'installed
+                                    (lambda (desc)
+                                      (version-list-= (package-desc-version desc)
+                                                      vers))))
+                        (_ (yes-or-no-p "Copy files from previous installation?")))
+              (let* ((remove (seq-remove
+                              #'file-exists-p
+                              (let ((default-directory dir))
+                                (mapcar #'expand-file-name '("README-elpa"))))))
+                (copy-directory
+                 (file-name-as-directory (package-desc-dir prev-desc))
+                 (file-name-as-directory dir)
+                 nil 'parents 'copy-contents)
+                (mapc #'delete-file remove))))
         (message "No release revision was found, continuing...")))))
 
 (defvar package-vc-non-code-file-names
@@ -787,7 +819,7 @@ VC packages that have already been installed."
   (package-vc--archives-initialize)
   (completing-read prompt (if installed package-alist package-archive-contents)
                    (if installed
-                       (lambda (pkg) (package-vc-p (cadr pkg)))
+                       (lambda (pkg) (seq-some #'package-vc-p (cdr pkg)))
                      (lambda (pkg)
                        (or (package-vc--desc->spec (cadr pkg))
                            ;; If we have no explicit VC data, we can try a kind of
@@ -941,7 +973,10 @@ installs takes precedence."
      ;; symbols for completion.
      (package-vc--archives-initialize)
      (let* ((name-or-url (package-vc--read-package-name
-                          "Fetch and install package: " t))
+                          (if current-prefix-arg
+                              "Fetch and install latest release of package: "
+                            "Fetch and install package: ")
+                          t))
             (name (file-name-base (directory-file-name name-or-url))))
        (when (string-empty-p name)
          (user-error "Empty package name"))

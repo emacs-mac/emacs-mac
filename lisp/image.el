@@ -1,6 +1,6 @@
 ;;; image.el --- image API  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1998-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1998-2027 Free Software Foundation, Inc.
 
 ;; Maintainer: emacs-devel@gnu.org
 ;; Keywords: multimedia
@@ -562,6 +562,9 @@ Images should not be larger than specified by `max-image-size'."
                  (not (plist-get props :map)))
         (setq image (nconc image (list :map
                                        (image--compute-map image)))))
+      ;; Add unique canvas id if not already present
+      (when (and (eq type 'canvas) (not (plist-get props :id)))
+        (setq image (nconc image (list :id (gensym)))))
       image)))
 
 (defun image--default-smoothing (image)

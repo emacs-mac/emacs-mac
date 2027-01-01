@@ -1,6 +1,6 @@
 ;;; byte-run.el --- byte-compiler support for inlining  -*- lexical-binding: t -*-
 
-;; Copyright (C) 1992, 2001-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1992, 2001-2027 Free Software Foundation, Inc.
 
 ;; Author: Jamie Zawinski <jwz@lucid.com>
 ;;	Hallvard Furuseth <hbf@ulrik.uio.no>
@@ -239,7 +239,7 @@ declaration" f2 f))
       (unless (and  (length= val 3)
                     (eq (car val) 'function)
                     (listp (car (cdr val))))
-        (error "Type `%s' is not valid a function type" val))
+        (error "Type `%s' is not a valid function type" val))
       (unless (equal (byte-run--anonymize-arg-list args)
                      (byte-run--anonymize-arg-list (car (cdr val))))
         (error "Type `%s' incompatible with function arguments `%s'" val args))
@@ -251,6 +251,11 @@ declaration" f2 f))
       #'(lambda (&rest args)
           (let ((code (apply fn args)))
             (list 'progn ':autoload-end code)))))
+
+(defalias 'byte-run--set-font-lock-keyword
+  #'(lambda (name _args val)
+      (list 'function-put (list 'quote name)
+	    ''font-lock-keyword (list 'quote val))))
 
 ;; Add any new entries to info node `(elisp)Declare Form'.
 (defvar defun-declarations-alist
@@ -276,7 +281,8 @@ If `error-free', drop calls even if `byte-compile-delete-errors' is nil.")
    (list 'completion #'byte-run--set-completion)
    (list 'modes #'byte-run--set-modes)
    (list 'interactive-args #'byte-run--set-interactive-args)
-   (list 'ftype #'byte-run--set-function-type))
+   (list 'ftype #'byte-run--set-function-type)
+   (list 'font-lock-keyword #'byte-run--set-font-lock-keyword))
   "List associating function properties to their macro expansion.
 Each element of the list takes the form (PROP FUN) where FUN is
 a function.  For each (PROP . VALUES) in a function's declaration,
@@ -707,7 +713,7 @@ enabled."
 
 (defun with-no-warnings (&rest body)
   "Like `progn', but prevents compiler warnings in the body."
-  (declare (indent 0))
+  (declare (indent 0) (font-lock-keyword t))
   ;; The implementation for the interpreter is basically trivial.
   (car (last body)))
 

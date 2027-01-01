@@ -1,6 +1,6 @@
 ;;; gamegrid.el --- library for implementing grid-based games on Emacs  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1997-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1997-2027 Free Software Foundation, Inc.
 
 ;; Author: Glynn Clements <glynn@sensei.co.uk>
 ;; Old-Version: 1.02
@@ -282,8 +282,7 @@ format."
   (let ((face (make-face 'gamegrid-mono-x-face))
 	(color (face-foreground 'default)))
     (if (null color)
-	(setq color
-	      (cdr-safe (assq 'foreground-color (frame-parameters)))))
+	(setq color (frame-parameter nil 'foreground-color)))
     (gamegrid-setup-face face color)
     face))
 

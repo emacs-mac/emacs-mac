@@ -1,6 +1,6 @@
 ;;; esh-arg.el --- argument processing  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1999-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1999-2027 Free Software Foundation, Inc.
 
 ;; Author: John Wiegley <johnw@gnu.org>
 
@@ -346,8 +346,7 @@ For consistent results, only call this function within an Eshell buffer."
 		     (or (eshell-quote-backslash string index)
 			 (char-to-string c))
 		   (setq index (1+ index))))
-	       string
-	       "")))
+	       string)))
 
 ;; Argument parsing
 

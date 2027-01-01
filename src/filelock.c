@@ -1,6 +1,6 @@
 /* Lock files for editing.
 
-Copyright (C) 1985-1987, 1993-1994, 1996, 1998-2026 Free Software
+Copyright (C) 1985-1987, 1993-1994, 1996, 1998-2027 Free Software
 Foundation, Inc.
 
 Author: Richard King
@@ -812,7 +812,10 @@ void
 syms_of_filelock (void)
 {
   DEFVAR_LISP ("temporary-file-directory", Vtemporary_file_directory,
-	       doc: /* The directory for writing temporary files.  */);
+	       doc: /* The directory for writing temporary files.
+The value of this variable affects several other variables, such
+as `auto-save-file-name-transforms', `jka-compr-temp-name-template',
+`package-review-directory', and some others.  */);
   Vtemporary_file_directory = Qnil;
 
   DEFVAR_BOOL ("create-lockfiles", create_lockfiles,

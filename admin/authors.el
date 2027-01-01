@@ -1,6 +1,6 @@
 ;;; authors.el --- utility for maintaining Emacs's AUTHORS file  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2000-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2000-2027 Free Software Foundation, Inc.
 
 ;; Author: Gerd Moellmann <gerd@gnu.org>
 ;; Maintainer: emacs-devel@gnu.org
@@ -133,6 +133,7 @@ files.")
     ("Ian Dunn" "^Ian D\\>")
     ;; lisp/org/ChangeLog.1 2010-11-11.
     ("Ignacio Casso" "ignacio\\.decasso@imdea\\.org" "ignaciocasso@hotmail\\.com")
+    ("Iris Kroft" "coldsideofyourpillow@disroot\\.org")
     (nil "immerrr")
     (nil "aaa bbb")
     (nil "Code Extracted") ; lisp/newcomment.el's "Author:" header
@@ -311,6 +312,7 @@ files.")
     ("William M. Perry" "Bill Perry")
     ("William O'Brien" "will\\.08rien@gmail.com")
     ("Włodzimierz Bzyl" "W.*dek Bzyl")
+    ("Wu fa yang" "zhaodaniu1@gmail\\.com")
     (nil "xyblor")
     ("Yifei Yao" "donplat@barrensea\\.org")
     ("Yilkal Argaw" "yilkalargaw" "yilkalargawworkneh@gmail\\.com")
@@ -319,6 +321,7 @@ files.")
     ("Yuhei Kikuchi" "8\\.slashes@gmail\\.com")
     ("Yuzhana Ego" "YugaEgo" "yet@ego\\.team")
     ("Yutaka NIIBE" "NIIBE Yutaka")
+    ("Zi Ye" "Alexius\\.Ye@outlook\\.com")
     (nil "stardiviner")
     (nil "lin\\.sun")
     ("Nitish Chinta" "nitishch")
@@ -2237,6 +2240,7 @@ and changed by AUTHOR."
 	    (cons (list author wrote-list cowrote-list changed-list)
 		  authors-author-list)))))
 
+;;;###autoload
 (defun authors (root &optional nologupdate)
   "Extract author information from change logs and Lisp source files.
 ROOT is the root directory under which to find the files.

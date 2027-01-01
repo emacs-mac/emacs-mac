@@ -1,6 +1,6 @@
 ;;; elisp-mode-tests.el --- Tests for emacs-lisp-mode  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2015-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2015-2027 Free Software Foundation, Inc.
 
 ;; Author: Dmitry Gutov <dgutov@yandex.ru>
 ;; Author: Stephen Leake <stephen_leake@member.fsf.org>
@@ -1155,7 +1155,19 @@ evaluation of BODY."
                              (setq-local trusted-content :all
                                          elisp-fontify-semantically t
                                          read-symbol-shorthands
-                                         '(("e-s-" . "elisp-scope-"))))))
+                                         '(("e-s-" . "elisp-scope-")))))
+  (with-temp-buffer
+    (emacs-lisp-mode)
+    (setq-local trusted-content :all
+                elisp-fontify-semantically t)
+    (insert "most-positive-fixnum")
+    (font-lock-ensure)
+    (should (get-text-property (point-min) 'mouse-face))
+    (goto-char (point-min))
+    (insert "#:")
+    (font-lock-ensure)
+    (should-not (text-property-not-all (point-min) (point-max)
+                                       'mouse-face nil))))
 
 (provide 'elisp-mode-tests)
 ;;; elisp-mode-tests.el ends here

@@ -1,6 +1,6 @@
 ;;; diary-icalendar.el --- Display iCalendar data in diary  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2025-2026  Free Software Foundation, Inc.
+;; Copyright (C) 2025-2027 Free Software Foundation, Inc.
 
 ;; Author: Richard Lawrence <rwl@recursewithless.net>
 ;; Created: January 2025
@@ -467,7 +467,7 @@ matches lines like:
       (one-or-more space)
       "Status:"
       (zero-or-more space)
-      (group-n 1 (or "tentative" "confirmed" "cancelled" "needs-action" "completed"
+      (group-n 1 (or "tentative" "confirmed" "canceled" "needs-action" "completed"
                      "in-process" "draft" "final")))
   "Regular expression to match status of an event.
 

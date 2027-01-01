@@ -1,6 +1,6 @@
 ;;; timer.el --- run a function with args at some time in future -*- lexical-binding: t -*-
 
-;; Copyright (C) 1996, 2001-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1996, 2001-2027 Free Software Foundation, Inc.
 
 ;; Maintainer: emacs-devel@gnu.org
 ;; Package: emacs
@@ -370,11 +370,10 @@ TIME should be one of:
   (the acceptable forms are a number of seconds without units
   or some combination of values using units in `timer-duration-words');
 
-- nil, meaning now;
-
 - a number of seconds from now;
 
-- a value from `encode-time';
+- a non-numeric Lisp time value, specifying an absolute time.
+  For example, nil means now.
 
 - or t (with non-nil REPEAT) meaning the next integral multiple
   of REPEAT.  This is handy when you want the function to run at

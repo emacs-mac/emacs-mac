@@ -1,6 +1,6 @@
 ;;; mh-folder.el --- MH-Folder mode  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2002-2003, 2005-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2002-2003, 2005-2027 Free Software Foundation, Inc.
 
 ;; Author: Bill Wohler <wohler@newt.com>
 ;; Keywords: mail
@@ -1672,7 +1672,7 @@ after the commands are processed."
   "Display the scan listing buffer, but do not show a message."
   (if (get-buffer mh-show-buffer)
       (delete-windows-on mh-show-buffer))
-  (mh-showing-mode 0)
+  (mh-showing-mode -1)
   (force-mode-line-update)
   (if mh-recenter-summary-flag
       (mh-recenter nil)))

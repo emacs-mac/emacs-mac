@@ -1,6 +1,6 @@
 ;;; em-banner.el --- sample module that displays a login banner  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1999-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1999-2027 Free Software Foundation, Inc.
 
 ;; Author: John Wiegley <johnw@gnu.org>
 
@@ -41,6 +41,7 @@
 (eval-when-compile
   (require 'cl-lib))
 
+(require 'esh-cmd)
 (require 'esh-util)
 (require 'esh-mode)
 
@@ -77,7 +78,7 @@ This can be any sexp, and should end with at least two newlines."
   (unless eshell-non-interactive-p
     (cl-assert eshell-mode)
     (cl-assert eshell-banner-message)
-    (let ((msg (eval eshell-banner-message)))
+    (let ((msg (eshell--eval eshell-banner-message)))
       (cl-assert msg)
       (eshell-interactive-print msg))))
 

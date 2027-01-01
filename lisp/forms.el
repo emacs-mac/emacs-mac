@@ -1,6 +1,6 @@
 ;;; forms.el --- Forms mode: edit a file as a form to fill in  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1991-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1991-2027 Free Software Foundation, Inc.
 
 ;; Author: Johan Vromans <jvromans@squirrel.nl>
 
@@ -1560,7 +1560,7 @@ As a side effect: sets `forms--the-record-list'."
 	  (mapconcat #'identity forms--the-record-list forms-field-sep))
 
     (if (string-match-p (regexp-quote forms-field-sep)
-			(mapconcat #'identity forms--the-record-list ""))
+			(mapconcat #'identity forms--the-record-list))
 	(error "Field separator occurs in record - update refused"))
 
     ;; Handle multi-line fields, if allowed.
@@ -2032,7 +2032,7 @@ Usage: (setq forms-number-of-fields
 		          (if (fboundp el)
 		              (concat (prin1-to-string (symbol-function el))
 				      "\n")))))
-	      args "")))
+	      args)))
 	(with-current-buffer (get-buffer-create "*forms-mode debug*")
 	  (if (zerop (buffer-size))
 	      (emacs-lisp-mode))

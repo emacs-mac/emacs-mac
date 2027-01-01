@@ -10,7 +10,7 @@
 @copying
 This file documents Message, the Emacs message composition mode.
 
-Copyright @copyright{} 1996--2026 Free Software Foundation, Inc.
+Copyright @copyright{} 1996--2027 Free Software Foundation, Inc.
 
 @quotation
 Permission is granted to copy, distribute and/or modify this document
@@ -1078,6 +1078,14 @@ Digitally sign current message using @acronym{PGP}.
 @findex mml-secure-message-sign-pgpmime
 
 Digitally sign current message using @acronym{PGP/MIME}.
+
+@item C-c C-m s u
+@kindex C-c C-m s u
+@findex mml-secure-message-sign-unobtrusive
+
+Digitally sign current message ``unobtrusively''.  See
+@uref{https://datatracker.ietf.org/doc/draft-ietf-mailmaint-unobtrusive-signatures/,
+draft-ietf-mailmaint-unobtrusive-signatures} for details.
 
 @item C-c C-m c s
 @kindex C-c C-m c s

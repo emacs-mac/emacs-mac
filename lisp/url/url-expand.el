@@ -1,6 +1,6 @@
 ;;; url-expand.el --- expand-file-name for URLs -*- lexical-binding: t -*-
 
-;; Copyright (C) 1999, 2004-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1999, 2004-2027 Free Software Foundation, Inc.
 
 ;; Keywords: comm, data, processes
 
@@ -71,7 +71,7 @@ path components followed by `..' are removed, along with the `..' itself."
                              (if (memq x '(?\s ?\n ?\r))
                                  ""
                                (char-to-string x)))
-			   url "")))
+			   url)))
 
   ;; Need to figure out how/where to expand the fragment relative to
   (setq default (cond

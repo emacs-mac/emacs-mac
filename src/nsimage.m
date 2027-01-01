@@ -1,5 +1,5 @@
 /* Image support for the NeXT/Open/GNUstep and macOS window system.
-   Copyright (C) 1989, 1992-1994, 2005-2006, 2008-2026 Free Software
+   Copyright (C) 1989, 1992-1994, 2005-2006, 2008-2027 Free Software
    Foundation, Inc.
 
 This file is part of GNU Emacs.
@@ -254,6 +254,13 @@ void
 ns_set_alpha (void *img, int x, int y, unsigned char a)
 {
   [(EmacsImage *)img setAlphaAtX: x Y: y to: a];
+}
+
+void *
+ns_image_reset (void *img, int width, int height)
+{
+  [(EmacsImage *)img release];
+  return ns_image_for_XPM (width, height, 32);
 }
 
 size_t

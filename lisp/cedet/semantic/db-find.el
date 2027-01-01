@@ -1,6 +1,6 @@
 ;;; semantic/db-find.el --- Searching through semantic databases.  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2000-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2000-2027 Free Software Foundation, Inc.
 
 ;; Author: Eric M. Ludlam <zappo@gnu.org>
 ;; Keywords: tags
@@ -212,7 +212,7 @@ This class will cache data derived during various searches.")
   "Synchronize the search index IDX with some NEW-TAGS."
   ;; Reset our parts.
   (semantic-reset idx)
-  ;; Notify dependants by clearing their indices.
+  ;; Notify dependents by clearing their indices.
   (semanticdb-notify-references
    (oref idx table)
    (lambda (tab _me)
@@ -226,7 +226,7 @@ This class will cache data derived during various searches.")
   (if (semantic-find-tags-by-class 'include new-tags)
       (progn
 	(semantic-reset idx)
-	;; Notify dependants by clearing their indices.
+	;; Notify dependents by clearing their indices.
 	(semanticdb-notify-references
 	 (oref idx table)
 	 (lambda (tab _me)
@@ -236,7 +236,7 @@ This class will cache data derived during various searches.")
     (when (oref idx type-cache)
       (when (semanticdb-partial-synchronize (oref idx type-cache) new-tags)
 	;; If the synchronize returns true, we need to notify.
-	;; Notify dependants by clearing their indices.
+	;; Notify dependents by clearing their indices.
 	(semanticdb-notify-references
 	 (oref idx table)
 	 (lambda (tab _me)

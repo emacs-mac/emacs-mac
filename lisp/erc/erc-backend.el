@@ -1,6 +1,6 @@
 ;;; erc-backend.el --- Backend network communication for ERC  -*- lexical-binding:t -*-
 
-;; Copyright (C) 2004-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2004-2027 Free Software Foundation, Inc.
 
 ;; Author: Lawrence Mitchell <wence@gmx.li>
 ;; Maintainer: Amin Bandali <bandali@gnu.org>, F. Jason Park <jp@neverwas.me>
@@ -2381,8 +2381,8 @@ A server may send more than one 005 message."
             value
             negated)
         (when (string-match
-               (rx bot (| (: (group (+ (any "A-Z"))) "=" (group (* nonl)))
-                          (: (? (group "-")) (group (+ (any "A-Z")))))
+               (rx bot (| (: (group (+ (any "A-Z./"))) "=" (group (* nonl)))
+                          (: (? (group "-")) (group (+ (any "A-Z./")))))
                    eot)
                section)
           (setq key (or (match-string 1 section) (match-string 4 section))

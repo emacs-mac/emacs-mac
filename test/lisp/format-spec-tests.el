@@ -1,6 +1,6 @@
 ;;; format-spec-tests.el --- tests for format-spec.el -*- lexical-binding: t -*-
 
-;; Copyright (C) 2019-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2019-2027 Free Software Foundation, Inc.
 
 ;; This file is part of GNU Emacs.
 
@@ -164,12 +164,12 @@
   (should-error (format-spec "foo %b %%%z zot" '((?b . "bar"))))
   (should (equal (format-spec "foo %b %z zot" '((?b . "bar")) t)
                  "foo bar %z zot"))
-  (should (equal (format-spec "foo %4b %%%4z %%4 zot" '((?b . "bar")) t)
-                 "foo  bar %%%4z %%4 zot"))
-  (should (equal (format-spec "foo %4b %%%4z %%4 zot" '((?b . "bar")) 'ignore)
-                 "foo  bar %%4z %4 zot"))
-  (should (equal (format-spec "foo %4b %%%4z %%4 zot" '((?b . "bar")) 'delete)
-                 "foo  bar % %4 zot")))
+  (should (equal (format-spec "foo %4b %%%4z %%4 zot %%4b" '((?b . "bar")) t)
+                 "foo  bar %%%4z %%4 zot %%4b"))
+  (should (equal (format-spec "foo %4b %%%4z %%4 zot %%4b" '((?b . "bar")) 'ignore)
+                 "foo  bar %%4z %4 zot %4b"))
+  (should (equal (format-spec "foo %4b %%%4z %%4 zot %%4b" '((?b . "bar")) 'delete)
+                 "foo  bar % %4 zot %4b")))
 
 (ert-deftest format-spec-flags ()
   (should (equal (format-spec "foo %10b zot" '((?b . "bar")))

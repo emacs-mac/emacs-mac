@@ -1,6 +1,6 @@
 ;;; tab-bar.el --- frame-local tabs with named persistent window configurations -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2019-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2019-2027 Free Software Foundation, Inc.
 
 ;; Author: Juri Linkov <juri@linkov.net>
 ;; Keywords: frames tabs
@@ -568,6 +568,10 @@ appropriate."
   "<mouse-2>"       #'tab-bar-mouse-close-tab
   "<down-mouse-3>"  #'tab-bar-mouse-context-menu
 
+  ;; ;; BEWARE: `mouse-wheel-UP-event' corresponds to `wheel-DOWN' events
+  ;; ;; and vice versa!!
+  ;; (key-description (vector mouse-wheel-down-event))     #'tab-previous
+  ;; (key-description (vector mouse-wheel-up-event))       #'tab-next
   "<mouse-4>"       #'tab-previous
   "<mouse-5>"       #'tab-next
   "<wheel-up>"      #'tab-previous
@@ -575,6 +579,10 @@ appropriate."
   "<wheel-left>"    #'tab-previous
   "<wheel-right>"   #'tab-next
 
+  ;; (key-description (vector (intern (format "S-%s" mouse-wheel-down-event))))
+  ;; #'tab-bar-move-tab-backward
+  ;; (key-description (vector (intern (format "S-%s" mouse-wheel-up-event))))
+  ;; #'tab-bar-move-tab
   "S-<mouse-4>"     #'tab-bar-move-tab-backward
   "S-<mouse-5>"     #'tab-bar-move-tab
   "S-<wheel-up>"    #'tab-bar-move-tab-backward
@@ -793,7 +801,7 @@ from all windows in the window configuration."
   ;; so get the most recently used non-minibuffer window.
   (buffer-name (window-buffer (or (minibuffer-selected-window)
                                   (and (window-minibuffer-p)
-                                       (get-mru-window))))))
+                                       (get-mru-window nil t))))))
 
 (defun tab-bar-tab-name-current-with-count ()
   "Generate tab name from the buffer of the selected window.
@@ -1216,7 +1224,7 @@ This prevents calling other non-idempotent items like
   (let* ((rest (or rest (tab-bar-format-list
                          (cdr (memq 'tab-bar-format-align-right
                                     tab-bar-format)))))
-         (rest (mapconcat (lambda (item) (nth 2 item)) rest ""))
+         (rest (mapconcat (lambda (item) (nth 2 item)) rest))
          (hpos (progn
                  (add-face-text-property 0 (length rest) 'tab-bar t rest)
                  (string-pixel-width rest)))
@@ -1762,7 +1770,7 @@ Negative TAB-NUMBER counts tabs from the end of the tab bar."
          (ws
           ;; `window-state-put' fails when called in the minibuffer
           (when (window-minibuffer-p)
-            (select-window (get-mru-window)))
+            (select-window (get-mru-window nil t)))
           (window-state-put ws nil 'safe)
 
           (when tab-bar-history-mode
@@ -1781,7 +1789,7 @@ Negative TAB-NUMBER counts tabs from the end of the tab bar."
         ;; such inconsistent state that the current buffer is the minibuffer,
         ;; but its window is not active.  So try to undo this mess.
         (when (and (window-minibuffer-p) (not (active-minibuffer-window)))
-          (select-window (get-mru-window)))
+          (select-window (get-mru-window nil t)))
 
         (when tab-bar-history-mode
           (setq tab-bar-history-omit t))
@@ -1936,6 +1944,12 @@ to which to move the tab; ARG defaults to 1."
               tab-bar-closed-tabs)
           (tab-bar-close-tab from-number)))
       (tab-bar-tabs-set to-tabs to-frame)
+      (when tab-bar-show
+        (if (not tab-bar-mode)
+            ;; Turn on `tab-bar-mode' since a new tab has been added to
+            ;; the frame.  Note: this also updates `tab-bar-lines'.
+            (tab-bar-mode 1)
+          (tab-bar--update-tab-bar-lines (list to-frame))))
       (force-mode-line-update t))))
 
 (defun tab-bar-detach-tab (&optional from-number)
@@ -2076,7 +2090,18 @@ After the tab is created, the hooks in
     (when tab-bar-new-tab-choice
       ;; Handle the case when it's called in the active minibuffer.
       (when (window-minibuffer-p)
-        (select-window (get-mru-window)))
+        (select-window (get-mru-window nil t)))
+
+      (let ((buffer
+             (if (and (functionp tab-bar-new-tab-choice)
+                      (not (memq tab-bar-new-tab-choice '(clone window))))
+                 (funcall tab-bar-new-tab-choice)
+               (if (stringp tab-bar-new-tab-choice)
+                   (or (get-buffer tab-bar-new-tab-choice)
+                       (find-file-noselect tab-bar-new-tab-choice))))))
+        (when (buffer-live-p buffer)
+          (switch-to-buffer buffer)))
+
       (let ((ignore-window-parameters t)
             (window--sides-inhibit-check t))
         (if (eq tab-bar-new-tab-choice 'clone)
@@ -2094,17 +2119,7 @@ After the tab is created, the hooks in
             ;; Create a new window to get rid of old window parameters
             ;; (e.g. prev/next buffers) of old window.
             (split-window nil window-safe-min-width t)
-            (delete-window))))
-
-      (let ((buffer
-             (if (and (functionp tab-bar-new-tab-choice)
-                      (not (memq tab-bar-new-tab-choice '(clone window))))
-                 (funcall tab-bar-new-tab-choice)
-               (if (stringp tab-bar-new-tab-choice)
-                   (or (get-buffer tab-bar-new-tab-choice)
-                       (find-file-noselect tab-bar-new-tab-choice))))))
-        (when (buffer-live-p buffer)
-          (switch-to-buffer buffer))))
+            (delete-window)))))
 
     (when from-index
       (setf (nth from-index tabs) from-tab))

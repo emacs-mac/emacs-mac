@@ -1,6 +1,6 @@
 ;;; cus-start.el --- define customization properties of builtins  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1997, 1999-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1997, 1999-2027 Free Software Foundation, Inc.
 
 ;; Author: Per Abrahamsen <abraham@dina.kvl.dk>
 ;; Keywords: internal
@@ -666,6 +666,7 @@ Leaving \"Default\" unchecked is equivalent with specifying a default of
 			     "24.5")	; 30 -> 100
 	     (history-delete-duplicates minibuffer boolean "22.1")
 	     (read-buffer-completion-ignore-case minibuffer boolean "23.1")
+             (completion-ignore-case minibuffer boolean)
 
 	     (minibuffer-prompt-properties
 	      minibuffer

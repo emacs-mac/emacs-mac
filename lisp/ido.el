@@ -1,6 +1,6 @@
 ;;; ido.el --- interactively do things with buffers and files -*- lexical-binding: t -*-
 
-;; Copyright (C) 1996-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1996-2027 Free Software Foundation, Inc.
 
 ;; Author: Kim F. Storm <storm@cua.dk>
 ;; Based on: iswitchb by Stephen Eglen <stephen@cns.ed.ac.uk>
@@ -3825,7 +3825,7 @@ frame, rather than all frames, regardless of value of `ido-all-frames'."
 		       (mapconcat (lambda (c)
 				    (concat "[^" (string c) "]*"
 					    (regexp-quote (string c))))
-				  (substring ido-text 1) "")))
+				  (substring ido-text 1))))
       (if ido-enable-prefix
 	  (setq re (concat "\\`" re)))
       (mapc

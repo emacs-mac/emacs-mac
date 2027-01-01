@@ -1,6 +1,6 @@
 ;;; hi-lock.el --- minor mode for interactive automatic highlighting  -*- lexical-binding: t -*-
 
-;; Copyright (C) 2000-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2000-2027 Free Software Foundation, Inc.
 
 ;; Author: David M. Koppelman <koppel@ece.lsu.edu>
 ;; Keywords: faces, minor-mode, matching, display
@@ -82,7 +82,7 @@
 ;; Sample file patterns:
 
 ; Hi-lock: (("^;;; .*" (0 (quote hi-black-hb) t)))
-; Hi-lock: ( ("make-variable-buffer-\\(local\\)" (0 font-lock-keyword-face)(1 'italic append)))))
+; Hi-lock: (("make-variable-buffer-\\(local\\)" (0 'font-lock-keyword-face) (1 'italic append)))
 ; Hi-lock: end
 
 ;;; Code:

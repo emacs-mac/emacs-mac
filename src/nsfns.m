@@ -1,6 +1,6 @@
 /* Functions for the NeXT/Open/GNUstep and macOS window system.
 
-Copyright (C) 1989, 1992-1994, 2005-2006, 2008-2026 Free Software
+Copyright (C) 1989, 1992-1994, 2005-2006, 2008-2027 Free Software
 Foundation, Inc.
 
 This file is part of GNU Emacs.
@@ -1112,6 +1112,18 @@ frame_parm_handler ns_frame_parm_handlers[] =
   ns_set_appearance,
   ns_set_transparent_titlebar,
 #endif
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
+  NULL,
 };
 
 
@@ -1168,7 +1180,7 @@ get_geometry_from_preferences (struct ns_display_info *dpyinfo,
   };
 
   int i;
-  for (i = 0; i < ARRAYELTS (r); ++i)
+  for (i = 0; i < countof (r); ++i)
     {
       if (NILP (Fassq (r[i].tem, parms)))
         {
@@ -2768,7 +2780,7 @@ Internal use only, use `display-monitor-attributes-list' instead.  */)
   if (n_monitors == 0)
     return Qnil;
 
-  monitors = xzalloc (n_monitors * sizeof *monitors);
+  monitors = xcalloc (n_monitors, sizeof *monitors);
 
   for (i = 0; i < [screens count]; ++i)
     {

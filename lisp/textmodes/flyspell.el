@@ -1,6 +1,6 @@
 ;;; flyspell.el --- On-the-fly spell checker  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1998, 2000-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1998, 2000-2027 Free Software Foundation, Inc.
 
 ;; Author: Manuel Serrano <Manuel.Serrano@sophia.inria.fr>
 ;; Maintainer: emacs-devel@gnu.org
@@ -397,9 +397,10 @@ like <img alt=\"Some thing.\">."
 (defcustom flyspell-prog-text-faces
   '(font-lock-string-face font-lock-comment-face font-lock-doc-face)
   "Faces corresponding to text in programming-mode buffers."
-  :type '(set (const font-lock-string-face)
-              (const font-lock-comment-face)
-              (const font-lock-doc-face))
+  :type '(repeat (choice (const font-lock-string-face)
+                         (const font-lock-comment-face)
+                         (const font-lock-doc-face)
+                         symbol))
   :version "28.1")
 
 (defun flyspell-generic-progmode-verify ()

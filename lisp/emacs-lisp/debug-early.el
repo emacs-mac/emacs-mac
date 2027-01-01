@@ -1,6 +1,6 @@
 ;;; debug-early.el --- Dump a Lisp backtrace without frills  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2022-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2022-2027 Free Software Foundation, Inc.
 
 ;; Author: Alan Mackenzie <acm@muc.de>
 ;; Maintainer: emacs-devel@gnu.org
@@ -38,8 +38,6 @@
 
 (defvar debugger--last-error nil)
 
-(defvar cl--generic-compiler)
-
 (defalias 'debug-early-backtrace
   #'(lambda (&optional base)
       "Print a trace of Lisp function calls currently active.
@@ -52,8 +50,6 @@ of the build process."
       (let ((print-escape-newlines t)
             (print-escape-control-characters t)
             (print-escape-nonascii t)
-            (cl--generic-compiler
-             (lambda (exp) (eval exp t)))
             (prin1 (if (and (fboundp 'cl-prin1)
                             (fboundp 'cl-defmethod) ;Used by `cl-print'.
                             (condition-case nil
@@ -119,8 +115,12 @@ available before `debug' was usable.)"
 
 (defalias 'debug-early--handler         ;Called from C.
   #'(lambda (err)
-      (if backtrace-on-error-noninteractive
-          (debug--early err #'debug-early--handler))))
+      ;; Do the same `inhibit-debugger' dance as we do in
+      ;; `(maybe_)call_debugger' to avoid nested debugging (bug#80916).
+      (if (and backtrace-on-error-noninteractive
+               (not inhibit-debugger))
+          (let ((inhibit-debugger t))
+            (debug--early err #'debug-early--handler)))))
 
 (defalias 'debug-early--muted           ;Called from C.
   #'(lambda (err)

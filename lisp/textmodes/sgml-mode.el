@@ -1,6 +1,6 @@
 ;;; sgml-mode.el --- SGML- and HTML-editing modes -*- lexical-binding:t -*-
 
-;; Copyright (C) 1992, 1995-1996, 1998, 2001-2026 Free Software
+;; Copyright (C) 1992, 1995-1996, 1998, 2001-2027 Free Software
 ;; Foundation, Inc.
 
 ;; Author: James Clark <jjc@jclark.com>
@@ -302,8 +302,10 @@ separated by a space."
   "If non-nil, is the maximum distance to search for matching `/'."
   :type '(choice (const nil) integer))
 
-(defconst sgml-namespace-re "[_[:alpha:]][-_.[:alnum:]]*")
-(defconst sgml-name-re "[_:[:alpha:]][-_.:[:alnum:]]*")
+(rx-define sgml-namespace (seq (any ?_   alpha) (* (any "-_."  alnum))))
+(rx-define sgml-name      (seq (any "_:" alpha) (* (any "-_.:" alnum))))
+(defconst sgml-namespace-re (rx sgml-namespace))
+(defconst sgml-name-re (rx sgml-name))
 (defconst sgml-tag-name-re (concat "<\\([!/?]?" sgml-name-re "\\)"))
 (defconst sgml-attrs-re
   ;; This pattern cannot begin with a character matched by the end of
@@ -312,6 +314,10 @@ separated by a space."
 (defconst sgml-start-tag-regex (concat "<" sgml-name-re sgml-attrs-re)
   "Regular expression that matches a non-empty start tag.
 Any terminating `>' or `/' is not matched.")
+
+; Matches at least one end tag and any whitespace in between end tags.
+(rx-define sgml-end-tags
+  (+ (seq "</" sgml-name (* space) ">" (* (any " \t")))))
 
 (defface sgml-namespace
   '((t (:inherit font-lock-builtin-face)))
@@ -333,7 +339,7 @@ Any terminating `>' or `/' is not matched.")
     (,(concat "\\(?:^\\|[ \t]\\)\\(" sgml-namespace-re "\\)\\(?::\\("
 	      sgml-name-re "\\)\\)?=[\"']")
      (1 (if (match-end 2) 'sgml-namespace 'font-lock-variable-name-face))
-     (2 font-lock-variable-name-face nil t))
+     (2 'font-lock-variable-name-face nil t))
     (,(concat "[&%]" sgml-name-re ";?") 0 'font-lock-variable-name-face)))
 
 (defconst sgml-font-lock-keywords-2
@@ -691,11 +697,25 @@ Behaves electrically if `sgml-quick-keys' is non-nil."
    ((eq sgml-quick-keys 'indent)
     (insert-char ?/ 1)
     (indent-according-to-mode))
-   ((eq sgml-quick-keys 'close)
-    (delete-char -1)
-    (sgml-close-tag))
+   ((and (eq sgml-quick-keys 'close)
+         ;; If `sgml-slash--close-maybe' returns nil, fall through to
+         ;; `insert-char' case below.
+         (sgml-slash--close-maybe)))
    (t
     (insert-char ?/ arg))))
+
+(defun sgml-slash--close-maybe ()
+  "Assume preceding character is < and close tag."
+  (when-let* ((tag (save-excursion
+                     (backward-char)
+                     (and (eq 'text (car (sgml-lexical-context)))
+                          (sgml-close-tag--get-tag)))))
+    (insert "/" (sgml-tag-name tag))
+    ;; Use `self-insert-command' so that if `electric-pair-mode' is active its
+    ;; hooks get triggered.
+    (self-insert-command 1 ?>)
+    (indent-according-to-mode)
+    t))
 
 (defun sgml-slash-matching (arg)
   "Insert `/' and display any previous matching `/'.
@@ -1594,25 +1614,47 @@ If FULL is non-nil, parse back to the beginning of the buffer."
 
 ;; Editing shortcuts
 
+(defcustom sgml-omit-optional-close-tags nil
+  "Whether to omit optional close tags.
+If non-nil, `sgml-close-tag' skips elements whose end tag is optional
+\(those listed in `sgml-unclosed-tags') and closes the nearest enclosing
+element that requires one."
+  :type 'boolean
+  :safe #'booleanp
+  :version "32.1")
+
 (defun sgml-close-tag ()
   "Close current element.
+Return non-nil if element was closed, otherwise nil.
 Depending on context, inserts a matching close-tag, or closes
-the current start-tag or the current comment or the current cdata, ..."
+the current start-tag or the current comment or the current cdata, ...
+When closing elements, if `sgml-omit-optional-close-tags' is non-nil,
+omits close tags for elements listed in `sgml-unclosed-tags'."
   (interactive)
   (pcase (car (sgml-lexical-context))
-    ('comment 	(insert " -->"))
-    ('cdata 	(insert "]]>"))
-    ('pi 	(insert " ?>"))
-    ('jsp 	(insert " %>"))
-    ('tag 	(insert " />"))
+    ('comment 	(insert " -->") t)
+    ('cdata 	(insert "]]>") t)
+    ('pi 	(insert " ?>") t)
+    ('jsp 	(insert " %>") t)
+    ('tag 	(insert " />") t)
     ('text
-     (let ((context (save-excursion (sgml-get-context))))
-       (if context
-           (progn
-             (insert "</" (sgml-tag-name (car (last context))) ">")
-             (indent-according-to-mode)))))
+     (when-let* ((tag (sgml-close-tag--get-tag)))
+       (insert "</" (sgml-tag-name tag) ">")
+       (indent-according-to-mode)
+       t))
     (_
      (error "Nothing to close"))))
+
+(defun sgml-close-tag--get-tag ()
+  "Return tag to close."
+  (catch 'found
+    (save-excursion
+      (while-let ((context (nreverse (sgml-get-context))))
+        (unless sgml-omit-optional-close-tags
+          (throw 'found (car context)))
+        (dolist (tag context)
+          (unless (sgml-unclosed-tag-p (sgml-tag-name tag))
+            (throw 'found tag)))))))
 
 (defun sgml-empty-tag-p (tag-name)
   "Return non-nil if TAG-NAME is an implicitly empty tag."
@@ -1689,15 +1731,18 @@ LCON is the lexical context, if any."
        (+ (current-column) sgml-basic-offset)))
 
     ('text
-     (while (looking-at "</")
-       (sgml-forward-sexp 1)
-       (skip-chars-forward " \t"))
+     ;; Skip over all close tags we might be looking at.  Note that we
+     ;; might be looking at an unfinished close tag, don’t move past
+     ;; those since we don’t know where they end.
+     (when (looking-at (rx sgml-end-tags))
+       (goto-char (match-end 0)))
      (let* ((here (point))
-	    (unclosed (and ;; (not sgml-xml-mode)
-		       (looking-at sgml-tag-name-re)
-		       (assoc-string (match-string 1)
-				     sgml-unclosed-tags 'ignore-case)
-		       (match-string 1)))
+            (at-end-tag (looking-at "</"))
+	    (unclosed (and (not sgml-xml-mode)
+                           (looking-at sgml-tag-name-re)
+                           (assoc-string (match-string 1)
+                                         sgml-unclosed-tags 'ignore-case)
+                           (match-string 1)))
 	    (context
 	     ;; If possible, align on the previous non-empty text line.
 	     ;; Otherwise, do a more serious parsing to find the
@@ -1745,8 +1790,12 @@ LCON is the lexical context, if any."
 	;; Otherwise, just follow the rules.
 	(t
 	 (goto-char there)
-	 (+ (current-column)
-	    (* sgml-basic-offset (length context)))))))))
+         (max 0 (+ (current-column)
+                   (* sgml-basic-offset (length context))
+                   ;; If we got to an unfinished "</", reduce its
+                   ;; indention as if it was an end tag for the element
+                   ;; we’re in.
+                   (if at-end-tag (- sgml-basic-offset) 0)))))))))
 
 (defun sgml-indent-line ()
   "Indent the current line as SGML."
@@ -2423,6 +2472,9 @@ To work around that, do:
   (setq-local sgml-face-tag-alist html-face-tag-alist)
   (setq-local sgml-tag-help html-tag-help)
   (setq-local sgml-whitespace-sensitive-tags '("pre" "textarea"))
+  ;; Override SGML-specific function of parent sgml-mode
+  ;; that inserts "--" unnecessary in HTML and derived modes.
+  (setq-local comment-line-break-function #'comment-indent-new-line)
   (setq-local outline-regexp "^.*<[Hh][1-6]\\>")
   (setq-local outline-heading-end-regexp "</[Hh][1-6]>")
   (setq-local outline-level
@@ -2442,14 +2494,17 @@ To work around that, do:
   (yank-media-handler "image/.*" #'html-mode--image-yank-handler)
 
   (setq-local sgml-empty-tags
-	      ;; From HTML-4.01's loose.dtd, parsed with
-              ;; `sgml-parse-dtd', plus manual additions of "source" and "wbr".
-	      '("area" "base" "basefont" "br" "col" "frame" "hr" "img" "input"
-                "isindex" "link" "meta" "source" "param" "wbr"))
+              '(
+                ;; https://html.spec.whatwg.org/multipage/syntax.html#elements-2
+                "area" "base" "br" "col" "embed" "hr" "img" "input"
+                "link" "meta" "source" "track" "wbr"
+                ;; plus elements from HTML-4.01's loose.dtd
+                "basefont" "frame" "isindex" "param"))
   (setq-local sgml-unclosed-tags
-	      ;; From HTML-4.01's loose.dtd, parsed with `sgml-parse-dtd'.
-	      '("body" "colgroup" "dd" "dt" "head" "html" "li" "option"
-		"p" "tbody" "td" "tfoot" "th" "thead" "tr"))
+              ;; https://html.spec.whatwg.org/multipage/syntax.html#optional-tags
+              '("html" "head" "body" "li" "dt" "dd" "p" "rt" "rp"
+                "optgroup" "option" "colgroup" "caption" "thead" "tbody"
+                "tfoot" "tr" "td" "th"))
   ;; It's for the user to decide if it defeats it or not  -stef
   ;; (make-local-variable 'imenu-sort-function)
   ;; (setq imenu-sort-function nil) ; sorting the menu defeats the purpose

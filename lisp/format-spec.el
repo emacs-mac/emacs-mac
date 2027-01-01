@@ -1,6 +1,6 @@
 ;;; format-spec.el --- format arbitrary formatting strings -*- lexical-binding: t -*-
 
-;; Copyright (C) 1999-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1999-2027 Free Software Foundation, Inc.
 
 ;; Author: Lars Magne Ingebrigtsen <larsi@gnus.org>
 ;; Keywords: tools
@@ -23,6 +23,8 @@
 ;;; Commentary:
 
 ;;; Code:
+
+(eval-when-compile (require 'subr-x))
 
 ;;;###autoload
 (defun format-spec (format specification &optional ignore-missing split)
@@ -88,7 +90,7 @@ any occurrences of \"%%\" in FORMAT verbatim in the result.
 If SPLIT, instead of returning a single string, a list of strings
 is returned, where each format spec is its own element."
   (let ((orig-buffer (current-buffer)))
-    (with-temp-buffer
+    (with-work-buffer
       (let ((split-start (point-min))
             (split-result nil))
         (insert format)
@@ -97,8 +99,9 @@ is returned, where each format spec is its own element."
           (cond
            ;; Quoted percent sign.
            ((= (following-char) ?%)
-            (when (memq ignore-missing '(nil ignore delete))
-              (delete-char 1)))
+            (if (memq ignore-missing '(nil ignore delete))
+                (delete-char 1)
+              (forward-char 1)))
            ;; Valid format spec.
            ((looking-at (rx (? (group (+ (in " 0<>^_-"))))
                             (? (group (+ digit)))

@@ -1,6 +1,6 @@
 /* Asynchronous subprocess control for GNU Emacs.
 
-Copyright (C) 1985-1988, 1993-1996, 1998-1999, 2001-2026 Free Software
+Copyright (C) 1985-1988, 1993-1996, 1998-1999, 2001-2027 Free Software
 Foundation, Inc.
 
 This file is part of GNU Emacs.
@@ -142,7 +142,7 @@ static struct rlimit nofile_limit;
 
 #ifdef WINDOWSNT
 extern int sys_select (int, fd_set *, fd_set *, fd_set *,
-                       const struct timespec *, const sigset_t *);
+                       const struct timespec *, struct thread_state *);
 #endif
 
 /* Work around GCC 4.3.0 bug with strict overflow checking; see
@@ -185,11 +185,8 @@ union u_sockaddr
 static bool
 would_block (int errnum)
 {
-#ifdef EWOULDBLOCK
-  if (EWOULDBLOCK != EAGAIN && errnum == EWOULDBLOCK)
-    return true;
-#endif
-  return errnum == EAGAIN;
+  return errnum == EAGAIN
+    || (EWOULDBLOCK != EAGAIN && errnum == EWOULDBLOCK);
 }
 
 #ifndef HAVE_ACCEPT4
@@ -476,6 +473,43 @@ clear_fd_callback_data (struct fd_callback_data* elem)
   elem->waiting_thread = NULL;
 }
 
+/* If FD is out of range, close it and return -1, setting errno to
+   EMFILE.  Otherwise, return FD.  This module routinely does this for
+   file descriptors so that fd_set-based primitives work even on
+   platforms lacking setrlimit (RLIMIT_NOFILE, ...) or if some Emacs
+   module or even some other process raises Emacs's RLIMIT_NOFILE limit.  */
+static int
+inrange_fd (int fd)
+{
+  if (fd < FD_SETSIZE)
+    return fd;
+  emacs_close (fd);
+  errno = EMFILE;
+  return -1;
+}
+
+/* Create a pipe into FD[0] and fd[1], refusing to create file
+   descriptors out of range.  */
+static int
+inrange_pipe (int fd[2])
+{
+  int pipefd[2];
+  int result = emacs_pipe (pipefd);
+  if (result < 0)
+    return result;
+  else if (pipefd[0] < FD_SETSIZE && pipefd[1] < FD_SETSIZE)
+    {
+      fd[0] = pipefd[0];
+      fd[1] = pipefd[1];
+      return result;
+    }
+  else
+    {
+      inrange_fd (pipefd[0]);
+      inrange_fd (pipefd[1]);
+      return -1;
+    }
+}
 
 /* Add a file descriptor FD to be monitored for when read is possible.
    When read is possible, call FUNC with argument DATA.  */
@@ -493,7 +527,7 @@ add_read_fd (int fd, fd_callback func, void *data)
 void
 add_non_keyboard_read_fd (int fd, fd_callback func, void *data)
 {
-  add_read_fd(fd, func, data);
+  add_read_fd (fd, func, data);
   fd_callback_info[fd].flags &= ~KEYBOARD_FD;
 }
 
@@ -871,6 +905,8 @@ allocate_pty (char pty_name[PTY_NAME_SIZE])
 	fd = emacs_open (pty_name, O_RDWR | O_NONBLOCK, 0);
 #endif /* no PTY_OPEN */
 
+	fd = inrange_fd (fd);
+
 	if (fd >= 0)
 	  {
 #ifdef PTY_TTY_NAME_SPRINTF
@@ -900,6 +936,8 @@ allocate_pty (char pty_name[PTY_NAME_SIZE])
 	    setup_pty (fd);
 	    return fd;
 	  }
+	else if (errno == EMFILE)
+	  return fd;
       }
 #endif /* HAVE_PTYS */
   return -1;
@@ -2192,7 +2230,7 @@ create_process (Lisp_Object process, char **new_argv, Lisp_Object current_dir)
 	 then close it and reopen it in the child.  */
       /* Don't let this terminal become our controlling terminal
 	 (in case we don't have one).  */
-      pty_tty = emacs_open (pty_name, O_RDWR | O_NOCTTY, 0);
+      pty_tty = inrange_fd (emacs_open (pty_name, O_RDWR | O_NOCTTY, 0));
       if (pty_tty < 0)
 	report_file_error ("Opening pty", Qnil);
 #endif /* not USG, or USG_SUBTTY_WORKS */
@@ -2209,7 +2247,7 @@ create_process (Lisp_Object process, char **new_argv, Lisp_Object current_dir)
     }
   else
     {
-      if (emacs_pipe (p->open_fd + SUBPROCESS_STDIN) != 0)
+      if (inrange_pipe (p->open_fd + SUBPROCESS_STDIN) < 0)
 	report_file_error ("Creating pipe", Qnil);
       forkin = p->open_fd[SUBPROCESS_STDIN];
       outchannel = p->open_fd[WRITE_TO_SUBPROCESS];
@@ -2223,7 +2261,7 @@ create_process (Lisp_Object process, char **new_argv, Lisp_Object current_dir)
     }
   else
     {
-      if (emacs_pipe (p->open_fd + READ_FROM_SUBPROCESS) != 0)
+      if (inrange_pipe (p->open_fd + READ_FROM_SUBPROCESS) < 0)
 	report_file_error ("Creating pipe", Qnil);
       inchannel = p->open_fd[READ_FROM_SUBPROCESS];
       forkout = p->open_fd[SUBPROCESS_STDOUT];
@@ -2247,11 +2285,8 @@ create_process (Lisp_Object process, char **new_argv, Lisp_Object current_dir)
       close_process_fd (&pp->open_fd[SUBPROCESS_STDIN]);
     }
 
-  if (FD_SETSIZE <= inchannel || FD_SETSIZE <= outchannel)
-    report_file_errno ("Creating pipe", Qnil, EMFILE);
-
 #ifndef WINDOWSNT
-  if (emacs_pipe (p->open_fd + READ_FROM_EXEC_MONITOR) != 0)
+  if (inrange_pipe (p->open_fd + READ_FROM_EXEC_MONITOR) < 0)
     report_file_error ("Creating pipe", Qnil);
 #endif
 
@@ -2359,14 +2394,12 @@ create_pty (Lisp_Object process)
   if (pty_fd >= 0)
     {
       p->open_fd[SUBPROCESS_STDIN] = pty_fd;
-      if (FD_SETSIZE <= pty_fd)
-	report_file_errno ("Opening pty", Qnil, EMFILE);
 #if ! defined (USG) || defined (USG_SUBTTY_WORKS)
       /* On most USG systems it does not work to open the pty's tty here,
 	 then close it and reopen it in the child.  */
       /* Don't let this terminal become our controlling terminal
 	 (in case we don't have one).  */
-      int forkout = emacs_open (pty_name, O_RDWR | O_NOCTTY, 0);
+      int forkout = inrange_fd (emacs_open (pty_name, O_RDWR | O_NOCTTY, 0));
       if (forkout < 0)
 	report_file_error ("Opening pty", Qnil);
       p->open_fd[WRITE_TO_SUBPROCESS] = forkout;
@@ -2463,15 +2496,11 @@ usage:  (make-pipe-process &rest ARGS)  */)
   record_unwind_protect (remove_process, proc);
   p = XPROCESS (proc);
 
-  if (emacs_pipe (p->open_fd + SUBPROCESS_STDIN) != 0
-      || emacs_pipe (p->open_fd + READ_FROM_SUBPROCESS) != 0)
+  if (inrange_pipe (p->open_fd + SUBPROCESS_STDIN) < 0
+      || inrange_pipe (p->open_fd + READ_FROM_SUBPROCESS) < 0)
     report_file_error ("Creating pipe", Qnil);
   outchannel = p->open_fd[WRITE_TO_SUBPROCESS];
   inchannel = p->open_fd[READ_FROM_SUBPROCESS];
-
-  if (FD_SETSIZE <= inchannel || FD_SETSIZE <= outchannel)
-    report_file_errno ("Creating pipe", Qnil, EMFILE);
-
   fcntl (inchannel, F_SETFL, O_NONBLOCK);
   fcntl (outchannel, F_SETFL, O_NONBLOCK);
 
@@ -2857,7 +2886,7 @@ static const struct socket_options {
   /* Option number SO_...  */
   int optnum;
   enum { SOPT_UNKNOWN, SOPT_BOOL, SOPT_INT, SOPT_IFNAME, SOPT_LINGER } opttype;
-  enum { OPIX_NONE = 0, OPIX_MISC = 1, OPIX_REUSEADDR = 2 } optbit;
+  enum { OPIX_NONE = 0, OPIX_MISC = 1, OPIX_REUSEADDR = 2, OPIX_KEEPALIVE = 3 } optbit;
 } socket_options[] =
   {
 #ifdef SO_BINDTODEVICE
@@ -2870,7 +2899,19 @@ static const struct socket_options {
     { ":dontroute", SOL_SOCKET, SO_DONTROUTE, SOPT_BOOL, OPIX_MISC },
 #endif
 #ifdef SO_KEEPALIVE
-    { ":keepalive", SOL_SOCKET, SO_KEEPALIVE, SOPT_BOOL, OPIX_MISC },
+    { ":keepalive", SOL_SOCKET, SO_KEEPALIVE, SOPT_BOOL, OPIX_KEEPALIVE },
+#endif
+#ifdef TCP_KEEPIDLE
+    { ":keepalive-idle", IPPROTO_TCP, TCP_KEEPIDLE, SOPT_INT, OPIX_KEEPALIVE },
+#elif defined (TCP_KEEPALIVE)
+    /* macOS.  */
+    { ":keepalive-idle", IPPROTO_TCP, TCP_KEEPALIVE, SOPT_INT, OPIX_KEEPALIVE },
+#endif
+#ifdef TCP_KEEPINTVL
+    { ":keepalive-interval", IPPROTO_TCP, TCP_KEEPINTVL, SOPT_INT, OPIX_KEEPALIVE },
+#endif
+#ifdef TCP_KEEPCNT
+    { ":keepalive-count", IPPROTO_TCP, TCP_KEEPCNT, SOPT_INT, OPIX_KEEPALIVE },
 #endif
 #ifdef SO_LINGER
     { ":linger", SOL_SOCKET, SO_LINGER, SOPT_LINGER, OPIX_MISC },
@@ -3217,10 +3258,10 @@ usage:  (make-serial-process &rest ARGS)  */)
   record_unwind_protect (remove_process, proc);
   p = XPROCESS (proc);
 
-  fd = serial_open (port);
+  fd = inrange_fd (serial_open (port));
+  if (fd < 0)
+    report_file_error ("Opening serial port", port);
   p->open_fd[SUBPROCESS_STDIN] = fd;
-  if (FD_SETSIZE <= fd)
-    report_file_errno ("Opening serial port", port, EMFILE);
   p->infd = fd;
   p->outfd = fd;
   if (fd > max_desc)
@@ -3479,18 +3520,10 @@ connect_network_socket (Lisp_Object proc, Lisp_Object addrinfos,
 	  int socktype = p->socktype | SOCK_CLOEXEC;
 	  if (p->is_non_blocking_client)
 	    socktype |= SOCK_NONBLOCK;
-	  s = socket (family, socktype, protocol);
+	  s = inrange_fd (socket (family, socktype, protocol));
 	  if (s < 0)
 	    {
 	      xerrno = errno;
-	      continue;
-	    }
-	  /* Reject file descriptors that would be too large.  */
-	  if (FD_SETSIZE <= s)
-	    {
-	      emacs_close (s);
-	      s = -1;
-	      xerrno = EMFILE;
 	      continue;
 	    }
 	}
@@ -3560,27 +3593,31 @@ connect_network_socket (Lisp_Object proc, Lisp_Object addrinfos,
 #endif
 	      )
 	    {
-	      struct sockaddr_in sa1;
+	      /* This has to be sockaddr_storage because Winsock errors
+		 if the structure is too small.  */
+	      struct sockaddr_storage sa1;
 	      socklen_t len1 = sizeof (sa1);
 #ifdef AF_INET6
 	      /* The code below assumes the port is at the same offset
 		 and of the same width in both IPv4 and IPv6
 		 structures, but the standards don't guarantee that,
 		 so verify it here.  */
+	      struct sockaddr_in sa4;
 	      struct sockaddr_in6 sa6;
 	      static_assert ((offsetof (struct sockaddr_in, sin_port)
 			      == offsetof (struct sockaddr_in6, sin6_port))
-			     && sizeof (sa1.sin_port) == sizeof (sa6.sin6_port));
+			     && sizeof (sa4.sin_port) == sizeof (sa6.sin6_port));
 #endif
 	      DECLARE_POINTER_ALIAS (psa1, struct sockaddr, &sa1);
 	      if (getsockname (s, psa1, &len1) == 0)
 		{
-		  Lisp_Object service = make_fixnum (ntohs (sa1.sin_port));
+		  DECLARE_POINTER_ALIAS (psin, struct sockaddr_in, &sa1);
+		  Lisp_Object service = make_fixnum (ntohs (psin->sin_port));
 		  contact = plist_put (contact, QCservice, service);
 		  /* Save the port number so that we can stash it in
 		     the process object later.  */
 		  DECLARE_POINTER_ALIAS (psa, struct sockaddr_in, sa);
-		  psa->sin_port = sa1.sin_port;
+		  psa->sin_port = psin->sin_port;
 		}
 	    }
 #endif
@@ -3927,8 +3964,11 @@ The following network options can be specified for this connection:
 
 :broadcast BOOL    -- Allow send and receive of datagram broadcasts.
 :dontroute BOOL    -- Only send to directly connected hosts.
-:keepalive BOOL    -- Send keep-alive messages on network stream.
 :nodelay BOOL      -- Set TCP_NODELAY on the network socket.
+:keepalive BOOL         -- Send keep-alive messages on network stream.
+:keepalive-idle INT     -- Set keep-alive idle time.
+:keepalive-interval INT -- Set keep-alive message interval.
+:keepalive-count INT    -- Set keep-alive probe count.
 :linger BOOL or TIMEOUT -- Send queued messages before closing.
 :oobinline BOOL    -- Place out-of-band data in receive data stream.
 :priority INT      -- Set protocol defined priority for sent packets.
@@ -4516,7 +4556,7 @@ network_interface_info (Lisp_Object ifname)
     error ("Interface name too long");
   lispstpcpy (rq.ifr_name, ifname);
 
-  s = socket (AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+  s = inrange_fd (socket (AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0));
   if (s < 0)
     return Qnil;
   specpdl_ref count = SPECPDL_INDEX ();
@@ -5017,14 +5057,7 @@ server_accept_connection (Lisp_Object server, int channel)
   DECLARE_POINTER_ALIAS (psaddr, struct sockaddr, &saddr);
   socklen_t len = sizeof saddr;
 
-  s = accept4 (channel, psaddr, &len, SOCK_CLOEXEC);
-
-  if (FD_SETSIZE <= s)
-    {
-      emacs_close (s);
-      s = -1;
-      errno = EMFILE;
-    }
+  s = inrange_fd (accept4 (channel, psaddr, &len, SOCK_CLOEXEC));
 
   if (s < 0)
     {
@@ -5455,7 +5488,10 @@ wait_reading_process_output (intmax_t time_limit, int nsecs, int read_kbd,
 	  {
 	    p = XPROCESS (aproc);
 
-	    if (! wait_proc || p == wait_proc)
+	    if (! wait_proc || p == wait_proc
+		|| ! just_wait_proc ) /* Allow async DNS and TLS
+	       handshakes to proceed when not waiting on only a single
+	       process (Bug#82133).  */
 	      {
 #ifdef HAVE_GETADDRINFO_A
 		/* Check for pending DNS requests. */
@@ -5624,7 +5660,9 @@ wait_reading_process_output (intmax_t time_limit, int nsecs, int read_kbd,
 		  rarely_quit (++count);
 		  if (nread < 0)
 		    {
-		      if (errno != EINTR)
+		      if (errno != EINTR
+			  /* In case a process filter deletes the process.  */
+			  || wait_proc->infd < 0)
 			break;
 		    }
 		  else
@@ -5634,6 +5672,9 @@ wait_reading_process_output (intmax_t time_limit, int nsecs, int read_kbd,
 		      if (nread == 0)
 			break;
 		      read_some_bytes = true;
+		      /* In case a process filter deletes the process.  */
+		      if (wait_proc->infd < 0)
+			break;
 		    }
 		}
 	    }
@@ -6163,12 +6204,14 @@ wait_reading_process_output (intmax_t time_limit, int nsecs, int read_kbd,
 		 entire process, which may not be the right thing; see
 		 w32.c.  Use getpeername instead.  */
 	      {
-		struct sockaddr pname;
+		/* This has to be sockaddr_storage, because Winsock
+		   errors if the buffer is too small.  */
+		struct sockaddr_storage pname;
 		socklen_t pnamelen = sizeof (pname);
-
+		DECLARE_POINTER_ALIAS (ppname, struct sockaddr, &pname);
 		/* If connection failed, getpeername will fail.  */
 		xerrno = 0;
-		if (getpeername (channel, &pname, &pnamelen) < 0)
+		if (getpeername (channel, ppname, &pnamelen) < 0)
 		  {
 		    /* Obtain connect failure code through error slippage.  */
 		    char dummy;
@@ -6970,10 +7013,8 @@ send_process (Lisp_Object proc, const char *buf, ptrdiff_t len,
 		}
 	      else if (errno == EPIPE)
 		{
-		  p->raw_status_new = 0;
-		  pset_status (p, list2 (Qexit, make_fixnum (256)));
-		  p->tick = ++process_tick;
-		  deactivate_process (proc);
+		  close_process_fd (&p->open_fd[WRITE_TO_SUBPROCESS]);
+		  p->outfd = -1;
 		  error ("Process %s no longer connected to pipe; closed it",
 			 SDATA (p->name));
 		}
@@ -7534,7 +7575,7 @@ process has been transmitted to the serial port.  */)
 	shutdown (old_outfd, 1);
 #endif
       close_process_fd (&p->open_fd[WRITE_TO_SUBPROCESS]);
-      new_outfd = emacs_open (NULL_DEVICE, O_WRONLY, 0);
+      new_outfd = inrange_fd (emacs_open (NULL_DEVICE, O_WRONLY, 0));
       if (new_outfd < 0)
 	report_file_error ("Opening null device", Qnil);
       p->open_fd[WRITE_TO_SUBPROCESS] = new_outfd;
@@ -7617,17 +7658,8 @@ child_signal_init (void)
     return; /* already done */
 
   int fds[2];
-  if (emacs_pipe (fds) < 0)
+  if (inrange_pipe (fds) < 0)
     report_file_error ("Creating pipe for child signal", Qnil);
-  if (FD_SETSIZE <= fds[0])
-    {
-      /* Since we need to `pselect' on the read end, it has to fit
-	 into an `fd_set'.  */
-      emacs_close (fds[0]);
-      emacs_close (fds[1]);
-      report_file_errno ("Creating pipe for child signal", Qnil,
-			 EMFILE);
-    }
 
   /* We leave the file descriptors open until the Emacs process
      exits.  */
@@ -8783,7 +8815,13 @@ init_process_emacs (int sockfd)
 #endif
 
 #ifdef HAVE_SETRLIMIT
-  /* Don't allocate more than FD_SETSIZE file descriptors for Emacs itself.  */
+  /* Don't allocate more than FD_SETSIZE file descriptors for Emacs itself.
+     This is for performance, so that we needn't open file descriptors
+     only to immediately close them and fail.  The rest of this module
+     does not rely on emacs_open, accept4, socket, emacs_pipe, etc.
+     to always return values less than FD_SETSIZE, since not every
+     platform has setrlimit, and even for those that do, an Emacs
+     module or even some other process can raise Emacs's limit.  */
   if (getrlimit (RLIMIT_NOFILE, &nofile_limit) != 0)
     nofile_limit.rlim_cur = 0;
   else if (FD_SETSIZE < nofile_limit.rlim_cur)

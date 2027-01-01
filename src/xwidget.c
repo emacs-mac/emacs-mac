@@ -1,6 +1,6 @@
 /* Support for embedding graphical components in a buffer.
 
-Copyright (C) 2011-2026 Free Software Foundation, Inc.
+Copyright (C) 2011-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -2475,7 +2475,7 @@ webkit_js_to_lisp (JSCValue *value)
 
       Lisp_Object obj;
       if (! (0 <= dlen && dlen < G_MAXINT32))
-	memory_full (SIZE_MAX);
+	memory_full_up ();
 
       ptrdiff_t n = dlen;
       struct Lisp_Vector *p = allocate_nil_vector (n);

@@ -1,6 +1,6 @@
 /* Functions for handling font and other changes dynamically.
 
-Copyright (C) 2009-2026 Free Software Foundation, Inc.
+Copyright (C) 2009-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -1100,12 +1100,15 @@ init_gsettings (void)
 
 #if GLIB_CHECK_VERSION (2, 32, 0)
   {
-    GSettingsSchema *sc = g_settings_schema_source_lookup
-      (g_settings_schema_source_get_default (),
-       GSETTINGS_SCHEMA,
-       true);
-    schema_found = sc != NULL;
-    if (sc) g_settings_schema_unref (sc);
+    GSettingsSchemaSource *source = g_settings_schema_source_get_default
+      ();
+    if (source != NULL)
+      {
+	GSettingsSchema *sc = g_settings_schema_source_lookup
+	  (source, GSETTINGS_SCHEMA, true);
+	schema_found = sc != NULL;
+	if (sc) g_settings_schema_unref (sc);
+      }
   }
 #else
   {

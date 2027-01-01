@@ -1,6 +1,6 @@
 ;;; vc-tests.el --- Tests of different backends of vc.el  -*- lexical-binding:t -*-
 
-;; Copyright (C) 2014-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2014-2027 Free Software Foundation, Inc.
 
 ;; Author: Michael Albinus <michael.albinus@gmx.de>
 ;;         Sean Whitton <spwhitton@spwhitton.name>
@@ -1167,7 +1167,6 @@ This checks also `vc-backend' and `vc-responsible-backend'."
             ,(intern (format "vc-test-%s05-rename-file" backend-string)) ()
           ,(format "Check `vc-rename-file' for the %s backend."
                    backend-string)
-          ,@(and (eq backend 'SCCS) '(:expected-result :failed))
           (skip-unless
            (ert-test-passed-p
             (ert-test-most-recent-result
@@ -1253,7 +1252,6 @@ This checks also `vc-backend' and `vc-responsible-backend'."
             ,(intern (format "vc-test-%s10-rename-directory" backend-string)) ()
           ,(format "Check `vc-rename-file' with directories for the %s backend."
                    backend-string)
-          ,@(and (eq backend 'SCCS) '(:expected-result :failed))
           (skip-unless
            (ert-test-passed-p
             (ert-test-most-recent-result

@@ -1,6 +1,6 @@
 ;;; message.el --- composing mail and news messages -*- lexical-binding: t -*-
 
-;; Copyright (C) 1996-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1996-2027 Free Software Foundation, Inc.
 
 ;; Author: Lars Magne Ingebrigtsen <larsi@gnus.org>
 ;; Keywords: mail, news
@@ -2170,7 +2170,7 @@ is used by default."
 		((and (eq (char-after) ?\))
 		      (not quoted))
 		 (setq paren nil))))
-	(nreverse elems)))))
+	(mapcar #'string-trim (nreverse elems))))))
 
 (autoload 'nnheader-insert-file-contents "nnheader")
 
@@ -4764,10 +4764,11 @@ Valid types are `send', `return', `exit', `kill' and `postpone'."
 	   (delq action (symbol-value var))))))
 
 (defun message-do-actions (actions)
+  ;; FIXME: Replace it with `run-hooks'?
   "Perform all actions in ACTIONS."
   ;; Now perform actions on successful sending.
   (dolist (action actions)
-    (ignore-errors
+    (with-demoted-errors "message-do-actions: %S"
       (cond
        ;; A simple function.
        ((functionp action)
@@ -9002,9 +9003,14 @@ used to take the screenshot."
 	    pairs (cdr pairs))
       (if (not (string-match "=" cur))
 	  nil                           ; Grace
-	(setq key (downcase (gnus-url-unhex-string
-			     (substring cur 0 (match-beginning 0))))
-	      val (gnus-url-unhex-string (substring cur (match-end 0) nil) t))
+        ;; RFC 6068 mandates that mailto: URLs must be UTF-8 encoded.
+	(setq key (downcase
+                   (decode-coding-string
+                    (url-unhex-string (substring cur 0 (match-beginning 0)))
+                    'utf-8-unix))
+	      val (decode-coding-string
+                   (url-unhex-string (substring cur (match-end 0) nil) t)
+                   'utf-8))
 	(setq cur (assoc key retval))
 	(if cur
 	    (setcdr cur (cons val (cdr cur)))

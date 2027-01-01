@@ -1,6 +1,6 @@
 ;;; rmailsum.el --- make summary buffers for the mail reader  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1985, 1993-1996, 2000-2026 Free Software Foundation,
+;; Copyright (C) 1985, 1993-1996, 2000-2027 Free Software Foundation,
 ;; Inc.
 
 ;; Maintainer: emacs-devel@gnu.org
@@ -180,11 +180,11 @@ This is the antipode of `rmail-summary-message-parents-vector'.
 First element is ignored.")
 
 (defvar rmail-summary-font-lock-keywords
-  '(("^ *[0-9]+D.*" . font-lock-string-face)			; Deleted.
-    ("^ *[0-9]+-.*" . font-lock-type-face)			; Unread.
+  '(("^ *[0-9]+D.*" . 'font-lock-string-face)			; Deleted.
+    ("^ *[0-9]+-.*" . 'font-lock-type-face)			; Unread.
     ;; Neither of the below will be highlighted if either of the above are:
-    ("^ *[0-9]+[^D-] \\(......\\)" 1 font-lock-keyword-face)	; Date.
-    ("{ \\([^\n}]+\\) }" 1 font-lock-comment-face))		; Labels.
+    ("^ *[0-9]+[^D-] \\(......\\)" 1 'font-lock-keyword-face)	; Date.
+    ("{ \\([^\n}]+\\) }" 1 'font-lock-comment-face))		; Labels.
   "Additional expressions to highlight in Rmail Summary mode.")
 
 (defvar rmail-summary-redo nil
@@ -790,7 +790,11 @@ message."
 	(sumbuf (rmail-get-create-summary-buffer)))
     ;; Scan the messages, getting their summary strings
     ;; and putting the list of them in SUMMARY-MSGS.
-    (let ((msgnum rmail-summary-starting-message)
+    (let ((msgnum (min rmail-summary-starting-message
+                       ;; If we are before, or close to, msg number
+                       ;; rmail-summary-starting-message,
+                       ;; start the search a little before there.
+                       (max 1 (floor (* .9 rmail-current-message)))))
 	  (main-buffer (current-buffer))
 	  (total rmail-total-messages)
 	  (inhibit-read-only t))

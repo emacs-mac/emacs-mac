@@ -1,7 +1,7 @@
 /* The lwlib interface to Athena widgets.
 
 Copyright (C) 1993 Chuck Thompson <cthomp@cs.uiuc.edu>
-Copyright (C) 1994, 2001-2026 Free Software Foundation, Inc.
+Copyright (C) 1994, 2001-2027 Free Software Foundation, Inc.
 
 This file is part of the Lucid Widget Library.
 
@@ -20,6 +20,7 @@ along with GNU Emacs.  If not, see <https://www.gnu.org/licenses/>.  */
 
 #include <config.h>
 
+#include <stdcountof.h>
 #include <stdio.h>
 #include <setjmp.h>
 
@@ -527,11 +528,9 @@ make_dialog (char* name,
   if (! actions_initted)
     {
       XtAppContext app = XtWidgetToApplicationContext (parent);
-      XtAppAddActions (app, xaw_actions,
-		       sizeof (xaw_actions) / sizeof (xaw_actions[0]));
+      XtAppAddActions (app, xaw_actions, countof (xaw_actions));
 #if defined USE_CAIRO || defined HAVE_XFT
-      XtAppAddActions (app, button_actions,
-		       sizeof (button_actions) / sizeof (button_actions[0]));
+      XtAppAddActions (app, button_actions, countof (button_actions));
 #endif
       actions_initted = True;
     }
@@ -763,7 +762,7 @@ xaw_generic_callback (Widget widget, XtPointer closure, XtPointer call_data)
      all instances of a button have the same call data. */
   {
     widget_value *val = instance->info->val->contents;
-    char *name = XtName (widget);
+    char const *name = XtName (widget);
     while (val)
       {
 	if (val->name && !strcmp (val->name, name))

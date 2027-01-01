@@ -1,6 +1,6 @@
 ;;; ruby-ts-mode.el --- Major mode for editing Ruby files using tree-sitter -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2022-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2022-2027 Free Software Foundation, Inc.
 
 ;; Author: Perry Smith <pedz@easesoftware.com>
 ;; Created: December 2022
@@ -1262,6 +1262,7 @@ leading double colon is not added."
   (kill-local-variable 'outline-level)
 
   (setq-local treesit-simple-indent-rules (ruby-ts--indent-rules))
+  (setq-local editorconfig-indent-size-vars '(ruby-indent-level))
 
   ;; Font-lock.
   (setq-local treesit-font-lock-settings (ruby-ts--font-lock-settings 'ruby))

@@ -1,6 +1,6 @@
 ;;; calc-menu.el --- a menu for Calc  -*- lexical-binding:t -*-
 
-;; Copyright (C) 2007-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2007-2027 Free Software Foundation, Inc.
 
 ;; This file is part of GNU Emacs.
 
@@ -1512,7 +1512,7 @@
               ["Scalar mode"
                (progn
                  (require 'calc-mode)
-                 (calc-matrix-mode 0))
+                 (calc-matrix-mode -1))
                :style radio
                :selected (eq calc-matrix-mode 'scalar)
                :help "Variables are assumed to be scalars"])

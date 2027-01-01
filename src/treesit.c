@@ -1,6 +1,6 @@
 /* Tree-sitter integration for GNU Emacs.
 
-Copyright (C) 2021-2026 Free Software Foundation, Inc.
+Copyright (C) 2021-2027 Free Software Foundation, Inc.
 
 Maintainer: Yuan Fu <casouri@gmail.com>
 
@@ -559,19 +559,13 @@ load_tree_sitter_if_necessary (bool required)
 #endif
 }
 
-static void *
-treesit_calloc_wrapper (size_t n, size_t size)
-{
-  return xzalloc (n * size);
-}
-
 static void
 treesit_initialize (void)
 {
   if (!treesit_initialized)
     {
       load_tree_sitter_if_necessary (true);
-      ts_set_allocator (xmalloc, treesit_calloc_wrapper, xrealloc, xfree);
+      ts_set_allocator (xmalloc, xcalloc, xrealloc, xfree);
       treesit_initialized = true;
     }
 }
@@ -637,6 +631,56 @@ struct treesit_loaded_lang
      failed.  */
   const char *filename;
 };
+
+/* Cache of loaded languages, keyed by language symbols.  Resolving a
+   language does dlopen + dlsym plus an ABI-version check that creates a
+   throwaway TSParser; repeating that for every parser created is
+   expensive when a mode creates many embedded parsers (e.g. one
+   markdown-inline parser per block).  We don't support
+   unloading/reloading languages so we can cache loaded languages for
+   the entire session; in fact, we _want_ to cache the language object
+   so it stays stable for the whole session.  */
+struct treesit_lang_cache_entry
+{
+  /* Symbol for the cached language, never gc'ed.  */
+  Lisp_Object symbol;
+  /* The cached language object.  */
+  struct treesit_loaded_lang lang;
+};
+
+/* The cache, a monotonically growing array on the heap.  */
+static struct treesit_lang_cache_entry *treesit_lang_cache = NULL;
+/* Number of available slots in the allocated space.  */
+static ptrdiff_t treesit_lang_cache_size = 0;
+/* Number of existing cache entry in the array.  */
+static ptrdiff_t treesit_lang_cache_used = 0;
+
+/* Return the cached language object for LANGUAGE_SYMBOL, or {NULL,
+   NULL} if there is none.  */
+static struct treesit_loaded_lang
+treesit_lang_cache_get (Lisp_Object language_symbol)
+{
+  for (ptrdiff_t i = 0; i < treesit_lang_cache_used; i++)
+    if (EQ (treesit_lang_cache[i].symbol, language_symbol))
+      return treesit_lang_cache[i].lang;
+  return (struct treesit_loaded_lang) { NULL, NULL };
+}
+
+/* Cache LOADED_LANG keyed by LANGUAGE_SYMBOL.  */
+static void
+treesit_lang_cache_put (Lisp_Object language_symbol,
+			struct treesit_loaded_lang loaded_lang)
+{
+  if (treesit_lang_cache_used == treesit_lang_cache_size)
+    {
+      treesit_lang_cache
+	= xpalloc (treesit_lang_cache, &treesit_lang_cache_size, 1, -1,
+		   sizeof *treesit_lang_cache);
+    }
+  treesit_lang_cache[treesit_lang_cache_used].symbol = language_symbol;
+  treesit_lang_cache[treesit_lang_cache_used].lang = loaded_lang;
+  treesit_lang_cache_used++;
+}
 
 /* Translate a symbol treesit-<lang> to a C name treesit_<lang>.  */
 static void
@@ -768,6 +812,11 @@ static struct treesit_loaded_lang
 treesit_load_language (Lisp_Object language_symbol,
 		       Lisp_Object *signal_symbol, Lisp_Object *signal_data)
 {
+  struct treesit_loaded_lang cached
+    = treesit_lang_cache_get (language_symbol);
+  if (cached.lang != NULL)
+    return cached;
+
   Lisp_Object symbol_name = Fsymbol_name (language_symbol);
 
   CHECK_LIST (Vtreesit_extra_load_path);
@@ -892,6 +941,7 @@ treesit_load_language (Lisp_Object language_symbol,
   dynlib_addr ((void (*)) langfn, &loaded_lang.filename, &sym);
 
   loaded_lang.lang = lang;
+  treesit_lang_cache_put (language_symbol, loaded_lang);
   return loaded_lang;
 }
 
@@ -1895,8 +1945,8 @@ treesit_call_after_change_functions (Lisp_Object parser, Lisp_Object ranges)
 
 /* Parse the buffer.  We don't parse until we have to.  When we have to,
    we call this function to parse and update the tree.  Return the
-   affected ranges (a list of (BEG . END)).  If reparse didn't happen
-   or the affected ranges is empty, return nil.  */
+   affected ranges (a list of (BEG . END)).  If reparse didn't happen or
+   the affected ranges is empty, return nil.  */
 static Lisp_Object
 treesit_ensure_parsed (Lisp_Object parser)
 {
@@ -1917,6 +1967,12 @@ treesit_ensure_parsed (Lisp_Object parser)
       return Qnil;
     }
 
+  if (XTS_PARSER (parser)->used_by_query > 0)
+    {
+      XTS_PARSER (parser)->within_reparse = false;
+      xsignal0 (Qtreesit_reparse_in_query);
+    }
+
   TSParser *treesit_parser = XTS_PARSER (parser)->parser;
   TSTree *tree = XTS_PARSER (parser)->tree;
   TSInput input = XTS_PARSER (parser)->input;
@@ -1933,6 +1989,7 @@ treesit_ensure_parsed (Lisp_Object parser)
     {
       Lisp_Object buf;
       XSETBUFFER (buf, buffer);
+      XTS_PARSER (parser)->within_reparse = false;
       xsignal1 (Qtreesit_parse_error, buf);
     }
 
@@ -2036,6 +2093,7 @@ make_treesit_parser (Lisp_Object buffer, TSParser *parser,
   lisp_parser->deleted = false;
   lisp_parser->need_to_gc_buffer = false;
   lisp_parser->within_reparse = false;
+  lisp_parser->used_by_query = 0;
   eassert (lisp_parser->visible_beg <= lisp_parser->visible_end);
 
   if (tracks_linecol)
@@ -2088,7 +2146,6 @@ make_treesit_query (Lisp_Object query, Lisp_Object language)
   lisp_query->language = language;
   lisp_query->source = query;
   lisp_query->query = NULL;
-  lisp_query->cursor = NULL;
   return make_lisp_ptr (lisp_query, Lisp_Vectorlike);
 }
 
@@ -2107,8 +2164,6 @@ treesit_delete_query (struct Lisp_TS_Query *lisp_query)
 {
   if (lisp_query->query)
     ts_query_delete (lisp_query->query);
-  if (lisp_query->cursor)
-    ts_query_cursor_delete (lisp_query->cursor);
 }
 
 /* The following function is called from print.c:print_vectorlike.  */
@@ -2149,16 +2204,6 @@ treesit_compose_query_signal_data (uint32_t error_offset,
 		make_fixnum (error_offset + 1),
 		query_source,
 		build_string ("Debug the query with `treesit-query-validate'"));
-}
-
-/* Ensure QUERY has a non-NULL cursor, and return it.  */
-static TSQueryCursor *
-treesit_ensure_query_cursor (Lisp_Object query)
-{
-  if (!XTS_COMPILED_QUERY (query)->cursor)
-    XTS_COMPILED_QUERY (query)->cursor = ts_query_cursor_new ();
-
-  return XTS_COMPILED_QUERY (query)->cursor;
 }
 
 /* Ensure the QUERY is compiled.  Return the TSQuery.  It could be
@@ -2915,13 +2960,15 @@ treesit_check_node (Lisp_Object obj)
 }
 
 /* Check that OBJ is a positive integer/marker and it is within the
-   visible portion of BUF.  */
-static void
+   visible portion of BUF.  Signal if invalid, return the value if
+   valid.  */
+static ptrdiff_t
 treesit_check_position (Lisp_Object obj, struct buffer *buf)
 {
   ptrdiff_t pos = fix_position (obj);
   if (pos < BUF_BEGV (buf) || pos > BUF_ZV (buf))
     xsignal1 (Qargs_out_of_range, obj);
+  return pos;
 }
 
 bool
@@ -3344,10 +3391,10 @@ Note that this function returns an immediate child, not the smallest
   struct buffer *buf = XBUFFER (XTS_PARSER (XTS_NODE (node)->parser)->buffer);
   ptrdiff_t visible_beg = XTS_PARSER (XTS_NODE (node)->parser)->visible_beg;
 
-  treesit_check_position (pos, buf);
+  ptrdiff_t fixpos = treesit_check_position (pos, buf);
   treesit_initialize ();
 
-  ptrdiff_t byte_pos = buf_charpos_to_bytepos (buf, fix_position (pos));
+  ptrdiff_t byte_pos = buf_charpos_to_bytepos (buf, fixpos);
   TSNode treesit_node = XTS_NODE (node)->node;
 
   TSTreeCursor cursor = ts_tree_cursor_new (treesit_node);
@@ -3380,13 +3427,13 @@ If NODE is nil, return nil.  */)
   struct buffer *buf = XBUFFER (XTS_PARSER (XTS_NODE (node)->parser)->buffer);
   ptrdiff_t visible_beg = XTS_PARSER (XTS_NODE (node)->parser)->visible_beg;
 
-  treesit_check_position (beg, buf);
-  treesit_check_position (end, buf);
+  ptrdiff_t fixpos_beg = treesit_check_position (beg, buf);
+  ptrdiff_t fixpos_end = treesit_check_position (end, buf);
 
   treesit_initialize ();
 
-  ptrdiff_t byte_beg = buf_charpos_to_bytepos (buf, fix_position (beg));
-  ptrdiff_t byte_end = buf_charpos_to_bytepos (buf, fix_position (end));
+  ptrdiff_t byte_beg = buf_charpos_to_bytepos (buf, fixpos_beg);
+  ptrdiff_t byte_end = buf_charpos_to_bytepos (buf, fixpos_end);
   TSNode treesit_node = XTS_NODE (node)->node;
   TSNode child;
   if (NILP (named))
@@ -3764,13 +3811,8 @@ treesit_predicate_match (Lisp_Object args, struct capture_range captures,
   ZV = end_pos;
   ZV_BYTE = end_byte;
 
-  specpdl_ref count = SPECPDL_INDEX ();
-  specbind (Qparse_sexp_lookup_properties, Qnil);
-
   ptrdiff_t val = search_buffer (regexp, start_pos, start_byte,
 				 end_pos, end_byte, 1, true, Qnil, Qnil, false);
-
-  unbind_to (count, Qnil);
 
   BEGV = old_begv;
   BEGV_BYTE = old_begv_byte;
@@ -3810,13 +3852,8 @@ treesit_predicate_pred (Lisp_Object args, struct capture_range captures,
   }
   nodes = Fnreverse (nodes);
 
-  ptrdiff_t ts = XTS_PARSER (parser)->timestamp;
   Lisp_Object val = CALLN (Fapply, fn, nodes);
-  if (XTS_PARSER (parser)->timestamp != ts)
-    {
-      *signal_data = list1 (fn);
-      return false;
-    }
+
   return !NILP (val);
 }
 
@@ -3928,25 +3965,19 @@ static Lisp_Object treesit_resolve_node (Lisp_Object obj)
 			 obj);
 }
 
-/* Create and initialize QUERY.  When success, initialize TS_QUERY,
-   CURSOR, and NEED_FREE, and return true; if failed, initialize
-   SIGNAL_SYMBOL and SIGNAL_DATA, and return false.  If NEED_FREE is
-   initialized to true, the TS_QUERY and CURSOR needs to be freed
-   after use; otherwise they shouldn't be freed by hand.
-
-   Basically this function looks at QUERY and check its type, if QUERY
-   is a compiled query, this function takes out its query and cursor;
-   if QUERY is a string or a cons, this function creates a new query
-   and cursor (so they need to be manually freed).
+/* Create and initialize QUERY.  When success, initialize TS_QUERY, and
+   NEED_FREE, and return true; if failed, initialize SIGNAL_SYMBOL and
+   SIGNAL_DATA, and return false.  If NEED_FREE is initialized to true,
+   the TS_QUERY needs to be freed after use; otherwise it shouldn't be
+   freed by caller.
 
    This function assumes QUERY is either a compiled query, a string or
    a cons, the caller should make sure QUERY is valid.
 
-   LANG is the language to use if we need to create the query and
-   cursor.  */
+   LANG is the language to use if we need to create the query.  */
 static bool
 treesit_initialize_query (Lisp_Object query, const TSLanguage *lang,
-			  TSQuery **ts_query, TSQueryCursor **cursor,
+			  TSQuery **ts_query,
 			  bool *need_free, Lisp_Object *signal_symbol,
 			  Lisp_Object *signal_data)
 {
@@ -3954,9 +3985,8 @@ treesit_initialize_query (Lisp_Object query, const TSLanguage *lang,
     {
       *ts_query = treesit_ensure_query_compiled (query, signal_symbol,
 						 signal_data);
-      *cursor = treesit_ensure_query_cursor (query);
-      /* We don't need to free ts_query and cursor because they
-	 are stored in a lisp object, which is tracked by gc.  */
+      /* We don't need to free ts_query because it's stored in a lisp
+	 object, which is tracked by gc.  */
       *need_free = false;
       return (*ts_query != NULL);
     }
@@ -3979,7 +4009,6 @@ treesit_initialize_query (Lisp_Object query, const TSLanguage *lang,
 	}
       else
 	{
-	  *cursor = ts_query_cursor_new ();
 	  *need_free = true;
 	  return true;
 	}
@@ -3988,6 +4017,7 @@ treesit_initialize_query (Lisp_Object query, const TSLanguage *lang,
 
 struct treesit_query_capture_cleanup_data
 {
+  Lisp_Object lisp_parser;
   TSQuery *query;
   TSQueryCursor *cursor;
 };
@@ -3996,8 +4026,11 @@ static void
 treesit_query_capture_cleanup (void *data)
 {
   struct treesit_query_capture_cleanup_data *cleanup = data;
-  ts_query_delete (cleanup->query);
-  ts_query_cursor_delete (cleanup->cursor);
+  XTS_PARSER (cleanup->lisp_parser)->used_by_query--;
+  if (cleanup->query != NULL)
+    ts_query_delete (cleanup->query);
+  if (cleanup->cursor != NULL)
+    ts_query_cursor_delete (cleanup->cursor);
 }
 
 /* Go over a list from START to END (until the element eq to END),
@@ -4077,36 +4110,48 @@ the query.  */)
 
   /* Check BEG and END.  */
   struct buffer *buf = XBUFFER (XTS_PARSER (lisp_parser)->buffer);
+  ptrdiff_t fixpos_beg = 0;
+  ptrdiff_t fixpos_end = 0;
   if (!NILP (beg))
-    treesit_check_position (beg, buf);
+    fixpos_beg = treesit_check_position (beg, buf);
   if (!NILP (end))
-    treesit_check_position (end, buf);
+    fixpos_end = treesit_check_position (end, buf);
+
+  /* Lock the parse-tree so an unexpected reparse doesn't free it.  */
+  XTS_PARSER (lisp_parser)->used_by_query++;
+
+  /* Record an unwind protect so we always run cleanup.  */
+  specpdl_ref count = SPECPDL_INDEX ();
+  struct treesit_query_capture_cleanup_data cleanup
+    = { lisp_parser, NULL, NULL };
+  record_unwind_protect_ptr (treesit_query_capture_cleanup, &cleanup);
 
   /* Initialize query objects.  At the end of this block, we should
      have a working TSQuery and a TSQueryCursor.  */
   TSQuery *treesit_query;
-  TSQueryCursor *cursor;
-  bool needs_to_free_query_and_cursor;
+  bool needs_to_free_query;
   Lisp_Object signal_symbol;
   Lisp_Object signal_data;
-  if (!treesit_initialize_query (query, lang, &treesit_query, &cursor,
-				 &needs_to_free_query_and_cursor,
+  if (!treesit_initialize_query (query, lang, &treesit_query,
+				 &needs_to_free_query,
 				 &signal_symbol, &signal_data))
     xsignal (signal_symbol, signal_data);
 
-  specpdl_ref count = SPECPDL_INDEX ();
-  struct treesit_query_capture_cleanup_data cleanup
-    = { treesit_query, cursor };
-  if (needs_to_free_query_and_cursor)
-    record_unwind_protect_ptr (treesit_query_capture_cleanup, &cleanup);
+  TSQueryCursor *cursor = ts_query_cursor_new ();
+  cleanup.cursor = cursor;
+  if (needs_to_free_query)
+    cleanup.query = treesit_query;
+
+  record_unwind_current_buffer ();
+  set_buffer_internal (buf);
 
   /* Set query range.  */
   if (!NILP (beg) && !NILP (end))
     {
       ptrdiff_t visible_beg
 	= XTS_PARSER (XTS_NODE (lisp_node)->parser)->visible_beg;
-      ptrdiff_t beg_byte = CHAR_TO_BYTE (fix_position (beg));
-      ptrdiff_t end_byte = CHAR_TO_BYTE (fix_position (end));
+      ptrdiff_t beg_byte = CHAR_TO_BYTE (fixpos_beg);
+      ptrdiff_t end_byte = CHAR_TO_BYTE (fixpos_end);
       /* In ts_query_cursor_set_byte_range, if end_byte = 0, it's set to
          UINT32_MAX for some reason.  But range (1, 1) shouldn't capture
          anything.  So in this case just return Qnil.  (bug#80798)  */
@@ -4123,8 +4168,8 @@ the query.  */)
     }
   else
     {
-      /* If range is unbounded, set it explicitly, in case the cursor is
-         reused and carries the range from last call.  */
+      /* If range is unbounded, set it explicitly, previously necessary
+         because we reuse cursor, but kept for good measure.  */
       ts_query_cursor_set_byte_range (cursor, 0, UINT32_MAX);
     }
 
@@ -4146,9 +4191,6 @@ the query.  */)
   Lisp_Object prev_result = result;
   Lisp_Object predicates_table = make_vector (patterns_count, Qt);
   Lisp_Object predicate_signal_data = Qnil;
-
-  record_unwind_current_buffer ();
-  set_buffer_internal (buf);
 
   while (ts_query_cursor_next_match (cursor, &match))
     {
@@ -5208,9 +5250,9 @@ return the line and column in the form of
 This is used for internal testing and debugging ONLY.  */)
   (Lisp_Object pos)
 {
-  treesit_check_position (pos, current_buffer);
+  ptrdiff_t fixpos = treesit_check_position (pos, current_buffer);
   struct ts_linecol pos_linecol
-    = treesit_linecol_of_pos (CHAR_TO_BYTE (fix_position (pos)),
+    = treesit_linecol_of_pos (CHAR_TO_BYTE (fixpos),
 			      BUF_TS_LINECOL_POINT (current_buffer));
   return Fcons (make_fixnum (pos_linecol.line), make_fixnum (pos_linecol.col));
 }
@@ -5330,6 +5372,7 @@ syms_of_treesit (void)
   DEFSYM (Qtreesit_pattern_expand, "treesit-pattern-expand");
   DEFSYM (Qtreesit_invalid_predicate, "treesit-invalid-predicate");
   DEFSYM (Qtreesit_predicate_not_found, "treesit-predicate-not-found");
+  DEFSYM (Qtreesit_reparse_in_query, "treesit-reparse-in-query");
 
   DEFSYM (Qtreesit_thing_symbol, "treesit-thing-symbol");
 
@@ -5337,7 +5380,6 @@ syms_of_treesit (void)
   DEFSYM (Qand, "and");
 
   DEFSYM (Qhaskell, "haskell");
-  DEFSYM (Qparse_sexp_lookup_properties, "parse-sexp-lookup-properties");
 
 #ifdef WINDOWSNT
   DEFSYM (Qtree_sitter, "tree-sitter");
@@ -5372,6 +5414,9 @@ syms_of_treesit (void)
   define_error (Qtreesit_invalid_predicate,
 		"Invalid predicate, see `treesit-thing-settings' "
 		"for valid forms for a predicate",
+		Qtreesit_error);
+  define_error (Qtreesit_reparse_in_query,
+		"Reparse called within a treesit-query-capture",
 		Qtreesit_error);
 
   DEFVAR_LISP ("treesit-load-name-override-list",

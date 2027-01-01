@@ -1,6 +1,6 @@
 ;;; executable.el --- base functionality for executable interpreter scripts  -*- lexical-binding: t -*-
 
-;; Copyright (C) 1994-1996, 2000-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1994-1996, 2000-2027 Free Software Foundation, Inc.
 
 ;; Author: Daniel Pfeiffer <occitan@esperanto.org>
 ;; Keywords: languages, unix
@@ -107,7 +107,7 @@ Note that the like of `more' doesn't work too well under Emacs \\[shell]."
 
 
 (defvar executable-font-lock-keywords
-  '(("\\`#!.*/\\([^ \t\n]+\\)" 1 font-lock-keyword-face t))
+  '(("\\`#!.*/\\([^ \t\n]+\\)" 1 'font-lock-keyword-face t))
   "Rules for highlighting executable scripts' magic number.
 This can be included in `font-lock-keywords' by modes that call `executable'.")
 

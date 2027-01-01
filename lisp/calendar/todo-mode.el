@@ -1,6 +1,6 @@
 ;;; todo-mode.el --- facilities for making and maintaining todo lists  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1997, 1999, 2001-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1997, 1999, 2001-2027 Free Software Foundation, Inc.
 
 ;; Author: Oliver Seidel <privat@os10000.net>
 ;;	Stephen Berman <stephen.berman@gmx.net>
@@ -6567,7 +6567,7 @@ Filtered Items mode following todo (not done) items."
    '(todo-nondiary-marker-matcher 1 todo-nondiary-face t)
    '(todo-nondiary-marker-matcher 2 todo-nondiary-face t)
    ;; diary-lib.el uses font-lock-constant-face for diary-nonmarking-symbol.
-   '(todo-diary-nonmarking-matcher 1 font-lock-constant-face t)
+   '(todo-diary-nonmarking-matcher 1 'font-lock-constant-face t)
    '(todo-date-string-matcher 1 todo-date-face t)
    '(todo-time-string-matcher 1 todo-time-face t)
    '(todo-done-string-matcher 0 todo-done-face t)

@@ -1,6 +1,6 @@
 ;;; ol.el --- Org links library                      -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2018-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2018-2027 Free Software Foundation, Inc.
 
 ;; Author: Carsten Dominik <carsten.dominik@gmail.com>
 ;; Keywords: outlines, hypermedia, calendar, text
@@ -2423,10 +2423,12 @@ string\"."
 
 ;;;; "http", "https", "mailto", "ftp", and "news" link types
 (dolist (scheme '("ftp" "http" "https" "mailto" "news"))
-  (org-link-set-parameters scheme
-			   :follow
-			   (lambda (url arg)
-			     (browse-url (concat scheme ":" url) arg))))
+  (org-link-set-parameters
+   scheme :follow
+   (lambda (url arg)
+     (browse-url (concat scheme ":" url)
+                 (xor (bound-and-true-p browse-url-new-window-flag)
+                      arg)))))
 
 ;;;; "shell" link type
 (defun org-link--open-shell (path _)

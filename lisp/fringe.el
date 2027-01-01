@@ -1,6 +1,6 @@
 ;;; fringe.el --- fringe setup and control  -*- lexical-binding:t -*-
 
-;; Copyright (C) 2002-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2002-2027 Free Software Foundation, Inc.
 
 ;; Author: Simon Josefsson <simon@josefsson.org>
 ;; Maintainer: emacs-devel@gnu.org
@@ -140,7 +140,7 @@ See `fringe-mode' for possible values and their effect."
 	  (if (equal fringe-mode '(nil . nil))
 	      (setq fringe-mode nil))
 	  (if (equal fringe-mode '(0 . 0))
-	      (setq fringe-mode 0)))
+	      (setq fringe-mode -1)))
       ;; Otherwise impose the user-specified value of fringe-mode.
       (custom-initialize-reset symbol value))))
 

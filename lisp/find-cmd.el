@@ -1,6 +1,6 @@
 ;;; find-cmd.el --- Build a valid find(1) command with sexps  -*- lexical-binding: t -*-
 
-;; Copyright (C) 2008-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2008-2027 Free Software Foundation, Inc.
 
 ;; Author: Philip Jackson <phil@shellarchive.co.uk>
 ;; Version: 0.6
@@ -153,7 +153,7 @@ result is a string that should be ready for the command line."
           (shell-quote-argument (expand-file-name default-directory)) " "
           (cond
            ((cdr subfinds)
-            (mapconcat #'find-to-string subfinds ""))
+            (mapconcat #'find-to-string subfinds))
            (t
             (find-to-string (car subfinds))))))
 

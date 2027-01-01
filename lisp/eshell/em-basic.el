@@ -1,6 +1,6 @@
 ;;; em-basic.el --- basic shell builtin commands  -*- lexical-binding:t -*-
 
-;; Copyright (C) 1999-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1999-2027 Free Software Foundation, Inc.
 
 ;; Author: John Wiegley <johnw@gnu.org>
 
@@ -136,6 +136,8 @@ or `eshell-printn' for display."
         '(eshell echo)
         "To terminate with a newline, you should use -N instead."))
      (eshell-echo args output-newline))))
+
+(put 'eshell/echo 'eshell-literal-result t)
 
 (defun eshell/printnl (&rest args)
   "Print out each of the arguments as strings, separated by newlines."

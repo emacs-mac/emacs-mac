@@ -1,5 +1,5 @@
 /* Definitions and headers for communication on the Microsoft Windows API.
-   Copyright (C) 1995, 2001-2026 Free Software Foundation, Inc.
+   Copyright (C) 1995, 2001-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -32,6 +32,8 @@ typedef HBITMAP Emacs_Pixmap;
 typedef HWND Window;
 typedef HDC Display;  /* HDC so it doesn't conflict with xpm lib.  */
 typedef HCURSOR Emacs_Cursor;
+
+#define WINDOW_HANDLE_UINTPTR(h) ((uintptr_t) (h))
 
 /* Windows equivalent of XImage.  */
 typedef struct _XImage

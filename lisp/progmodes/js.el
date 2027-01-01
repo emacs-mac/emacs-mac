@@ -1,6 +1,6 @@
 ;;; js.el --- Major mode for editing JavaScript  -*- lexical-binding: t -*-
 
-;; Copyright (C) 2008-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2008-2027 Free Software Foundation, Inc.
 
 ;; Author: Karl Landstrom <karl.landstrom@brgeight.se>
 ;;         Daniel Colascione <dancol@dancol.org>
@@ -309,15 +309,15 @@ Match group 1 is the name of the macro.")
 (defconst js--font-lock-keywords-1
   (list
    "\\_<import\\_>"
-   (list js--function-heading-1-re 1 'font-lock-function-name-face)
-   (list js--function-heading-2-re 1 'font-lock-function-name-face))
+   (list js--function-heading-1-re 1 ''font-lock-function-name-face)
+   (list js--function-heading-2-re 1 ''font-lock-function-name-face))
   "Level one font lock keywords for `js-mode'.")
 
 (defconst js--font-lock-keywords-2
   (append js--font-lock-keywords-1
-          (list (list js--keyword-re 1 'font-lock-keyword-face)
-                (cons js--basic-type-re 'font-lock-type-face)
-                (cons js--constant-re 'font-lock-constant-face)))
+          (list (list js--keyword-re 1 ''font-lock-keyword-face)
+                (cons js--basic-type-re ''font-lock-type-face)
+                (cons js--constant-re ''font-lock-constant-face)))
   "Level two font lock keywords for `js-mode'.")
 
 ;; js--pitem is the basic building block of the lexical
@@ -428,40 +428,40 @@ Match group 1 is the name of the macro.")
 (defcustom js-indent-level 4
   "Number of spaces for each indentation step in `js-mode'."
   :type 'integer
-  :safe 'integerp)
+  :safe #'integerp)
 
 (defcustom js-expr-indent-offset 0
   "Number of additional spaces for indenting continued expressions.
 The value must be no less than minus `js-indent-level'."
   :type 'integer
-  :safe 'integerp)
+  :safe #'integerp)
 
 (defcustom js-paren-indent-offset 0
   "Number of additional spaces for indenting expressions in parentheses.
 The value must be no less than minus `js-indent-level'."
   :type 'integer
-  :safe 'integerp
+  :safe #'integerp
   :version "24.1")
 
 (defcustom js-square-indent-offset 0
   "Number of additional spaces for indenting expressions in square braces.
 The value must be no less than minus `js-indent-level'."
   :type 'integer
-  :safe 'integerp
+  :safe #'integerp
   :version "24.1")
 
 (defcustom js-curly-indent-offset 0
   "Number of additional spaces for indenting expressions in curly braces.
 The value must be no less than minus `js-indent-level'."
   :type 'integer
-  :safe 'integerp
+  :safe #'integerp
   :version "24.1")
 
 (defcustom js-switch-indent-offset 0
   "Number of additional spaces for indenting the contents of a switch block.
 The value must not be negative."
   :type 'integer
-  :safe 'integerp
+  :safe #'integerp
   :version "24.4")
 
 (defcustom js-flat-functions nil
@@ -473,7 +473,7 @@ This applies to function movement, marking, and so on."
   "Align continuation of non-empty ([{ lines in `js-mode'."
   :version "26.1"
   :type 'boolean
-  :safe 'booleanp)
+  :safe #'booleanp)
 
 (defcustom js-comment-lineup-func #'c-lineup-C-comments
   "Lineup function for `cc-mode-style', for C comments in `js-mode'."
@@ -543,7 +543,7 @@ don't indent the first one's initializer; otherwise, indent it.
       bar = 2;"
   :version "25.1"
   :type '(choice (const nil) (const t) (const dynamic))
-  :safe 'symbolp)
+  :safe #'symbolp)
 
 (defcustom js-chain-indent nil
   "Use \"chained\" indentation.
@@ -555,7 +555,7 @@ then the \".\"s will be lined up:
              .chained;"
   :version "26.1"
   :type 'boolean
-  :safe 'booleanp)
+  :safe #'booleanp)
 
 (defcustom js-jsx-detect-syntax t
   "When non-nil, automatically detect whether JavaScript uses JSX.
@@ -564,7 +564,7 @@ t.  The detection strategy can be customized by adding elements
 to `js-jsx-regexps', which see."
   :version "27.1"
   :type 'boolean
-  :safe 'booleanp)
+  :safe #'booleanp)
 
 (defcustom js-jsx-syntax nil
   "When non-nil, parse JavaScript with consideration for JSX syntax.
@@ -582,7 +582,7 @@ When `js-mode' is already enabled, you should call
 It is set to be buffer-local (and t) when in `js-jsx-mode'."
   :version "27.1"
   :type 'boolean
-  :safe 'booleanp)
+  :safe #'booleanp)
 
 (defcustom js-jsx-align->-with-< t
   "When non-nil, “>” will be indented to the opening “<” in JSX.
@@ -606,7 +606,7 @@ When this is disabled, JSX indentation looks like this:
     />"
   :version "27.1"
   :type 'boolean
-  :safe 'booleanp)
+  :safe #'booleanp)
 
 (defcustom js-jsx-indent-level nil
   "When non-nil, indent JSX by this value, instead of like JS.
@@ -664,7 +664,7 @@ indentation looks like this:
 This variable is like `sgml-attribute-offset'."
   :version "27.1"
   :type 'integer
-  :safe 'integerp)
+  :safe #'integerp)
 
 ;;; Syntax table and parsing
 
@@ -1540,7 +1540,7 @@ point of view of font-lock.  It applies highlighting directly with
                          t))
                    (cond ((looking-at js--name-re)
                           (font-lock-apply-highlight
-                           '(0 font-lock-variable-name-face))
+                           '(0 'font-lock-variable-name-face))
                           (goto-char (match-end 0)))
 
                          ((save-excursion
@@ -1549,7 +1549,7 @@ point of view of font-lock.  It applies highlighting directly with
                           (js--forward-destructuring-spec
                            (lambda ()
                              (font-lock-apply-highlight
-                              '(0 font-lock-variable-name-face)))))))
+                              '(0 'font-lock-variable-name-face)))))))
 
             (forward-comment most-positive-fixnum)
             (when (eq (char-after) ?=)
@@ -1586,8 +1586,8 @@ point of view of font-lock.  It applies highlighting directly with
 ;; data recorded as syntax properties for fontification.
 
 (defconst js-jsx--font-lock-keywords
-  `((js-jsx--match-tag-name 0 font-lock-function-name-face t)
-    (js-jsx--match-attribute-name 0 font-lock-variable-name-face t)
+  `((js-jsx--match-tag-name 0 'font-lock-function-name-face t)
+    (js-jsx--match-attribute-name 0 'font-lock-variable-name-face t)
     (js-jsx--match-text 0 'default t) ; “Undo” keyword fontification.
     (js-jsx--match-tag-beg)
     (js-jsx--match-tag-end)
@@ -1674,14 +1674,14 @@ point of view of font-lock.  It applies highlighting directly with
     ,@js--font-lock-keywords-2
 
     ("\\.\\(prototype\\)\\_>"
-     (1 font-lock-constant-face))
+     (1 'font-lock-constant-face))
 
     ;; Highlights class being declared, in parts
     (js--class-decl-matcher
      ,(concat "\\(" js--name-re "\\)\\(?:\\.\\|.*$\\)")
      (goto-char (match-beginning 1))
      nil
-     (1 font-lock-type-face))
+     (1 'font-lock-type-face))
 
     ;; Highlights parent class, in parts, if available
     (js--class-decl-matcher
@@ -1698,11 +1698,11 @@ point of view of font-lock.  It applies highlighting directly with
        (save-excursion
          (goto-char js--tmp-location)
          (delete-char 1)))
-     (1 font-lock-type-face))
+     (1 'font-lock-type-face))
 
     ;; Highlights parent class
     (js--class-decl-matcher
-     (2 font-lock-type-face nil t))
+     (2 'font-lock-type-face nil t))
 
     ;; Dojo needs its own matcher to override the string highlighting
     (,(js--make-framework-matcher
@@ -1710,8 +1710,8 @@ point of view of font-lock.  It applies highlighting directly with
        "^\\s-*dojo\\.declare\\s-*(\""
        "\\(" js--dotted-name-re "\\)"
        "\\(?:\"\\s-*,\\s-*\\(" js--dotted-name-re "\\)\\)?")
-     (1 font-lock-type-face t)
-     (2 font-lock-type-face nil t))
+     (1 'font-lock-type-face t)
+     (2 'font-lock-type-face nil t))
 
     ;; Match Dojo base classes. Of course Mojo has to be different
     ;; from everything else under the sun...
@@ -1723,7 +1723,7 @@ point of view of font-lock.  It applies highlighting directly with
               "\\(?:\\].*$\\)?")
      (backward-char)
      (end-of-line)
-     (1 font-lock-type-face))
+     (1 'font-lock-type-face))
 
     ;; continued Dojo base-class list
     (,(js--make-framework-matcher
@@ -1736,7 +1736,7 @@ point of view of font-lock.  It applies highlighting directly with
          (forward-symbol -1)
        (end-of-line))
      (end-of-line)
-     (1 font-lock-type-face))
+     (1 'font-lock-type-face))
 
     ;; variable declarations
     ,(list
@@ -1746,12 +1746,12 @@ point of view of font-lock.  It applies highlighting directly with
     ;; class instantiation
     ,(list
       (concat "\\_<new\\_>\\s-+\\(" js--dotted-name-re "\\)")
-      (list 1 'font-lock-type-face))
+      '(1 'font-lock-type-face))
 
     ;; instanceof
     ,(list
       (concat "\\_<instanceof\\_>\\s-+\\(" js--dotted-name-re "\\)")
-      (list 1 'font-lock-type-face))
+      '(1 'font-lock-type-face))
 
     ;; formal parameters
     ,(list
@@ -1761,7 +1761,7 @@ point of view of font-lock.  It applies highlighting directly with
       (list (concat "\\(" js--name-re "\\)\\(\\s-*).*\\)?")
             '(backward-char)
             '(end-of-line)
-            '(1 font-lock-variable-name-face)))
+            '(1 'font-lock-variable-name-face)))
 
     ;; continued formal parameter list
     ,(list
@@ -1773,7 +1773,7 @@ point of view of font-lock.  It applies highlighting directly with
                  (forward-symbol -1)
                (end-of-line))
             '(end-of-line)
-            '(0 font-lock-variable-name-face)))
+            '(0 'font-lock-variable-name-face)))
 
     ;; jsx (when enabled)
     ,@js-jsx--font-lock-keywords)
@@ -3424,33 +3424,29 @@ This function is intended for use in `after-change-functions'."
   "Font lock helper, to handle different releases of tree-sitter-javascript.
 Check if a node type is available, then return the right font lock rules
 for \"definition\" feature."
-  (condition-case nil
-      (progn (treesit-query-capture 'javascript '((function_expression) @cap))
-             ;; Starting from version 0.20.2 of the grammar.
-             '((function_expression
-                name: (identifier) @font-lock-function-name-face)
-               (variable_declarator
-                name: (identifier) @font-lock-function-name-face
-                value: [(function_expression) (arrow_function)])))
-    (error
-     ;; An older version of the grammar.
-     '((function
-        name: (identifier) @font-lock-function-name-face)
-       (variable_declarator
-        name: (identifier) @font-lock-function-name-face
-        value: [(function) (arrow_function)])))))
+  (if (treesit-query-valid-p 'javascript '((function_expression) @cap))
+      ;; Starting from version 0.20.2 of the grammar.
+      '((function_expression
+         name: (identifier) @font-lock-function-name-face)
+        (variable_declarator
+         name: (identifier) @font-lock-function-name-face
+         value: [(function_expression) (arrow_function)]))
+    ;; An older version of the grammar.
+    '((function
+       name: (identifier) @font-lock-function-name-face)
+      (variable_declarator
+       name: (identifier) @font-lock-function-name-face
+       value: [(function) (arrow_function)]))))
 
 (defun js-jsx--treesit-indent-compatibility-bb1f97b ()
   "Indent rules helper, to handle different releases of tree-sitter-javascript.
 Check if a node type is available, then return the right indent rules."
   ;; handle commit bb1f97b
-  (condition-case nil
-      (progn (treesit-query-capture 'javascript '((jsx_fragment) @capture))
-             `(((match "<" "jsx_fragment") parent 0)
-               ((parent-is "jsx_fragment") parent js-indent-level)))
-    (error
-     `(((match "<" "jsx_text") parent 0)
-       ((parent-is "jsx_text") parent-bol js-indent-level)))))
+  (if (treesit-query-valid-p 'javascript '((jsx_fragment) @capture))
+      `(((match "<" "jsx_fragment") parent 0)
+        ((parent-is "jsx_fragment") parent js-indent-level))
+    `(((match "<" "jsx_text") parent 0)
+      ((parent-is "jsx_text") parent-bol js-indent-level))))
 
 (defun js--treesit-switch-body-helper (_node parent _bol &rest _args)
   "Anchor helper for the switch body..
@@ -3841,6 +3837,7 @@ Currently there are `js-mode' and `js-ts-mode'."
   ;; Ensure all CC Mode "lang variables" are set to valid values.
   (c-init-language-vars js-mode)
   (setq-local indent-line-function #'js-indent-line)
+  (setq-local editorconfig-indent-size-vars '(js-indent-level))
   (setq-local beginning-of-defun-function #'js-beginning-of-defun)
   (setq-local end-of-defun-function #'js-end-of-defun)
   (setq-local open-paren-in-column-0-is-defun-start nil)
@@ -4049,9 +4046,7 @@ See `treesit-thing-settings' for more information.")
 
 ;;;###autoload
 (define-derived-mode js-ts-mode js-base-mode "JavaScript"
-  "Major mode for editing JavaScript.
-
-\\<js-ts-mode-map>"
+  "Major mode for editing JavaScript."
   :group 'js
   :syntax-table js-mode-syntax-table
   ;; `treesit-ready-p' also checks for buffer size.
@@ -4079,6 +4074,7 @@ See `treesit-thing-settings' for more information.")
 
     ;; Indent.
     (setq-local treesit-simple-indent-rules (js--treesit-indent-rules))
+    (setq-local editorconfig-indent-size-vars '(js-indent-level))
     ;; Navigation.
     (setq-local treesit-defun-type-regexp js--treesit-defun-type-regexp)
     (setq-local treesit-defun-name-function #'js--treesit-defun-name)
@@ -4141,6 +4137,7 @@ See `treesit-thing-settings' for more information.")
 
 ;;;###autoload
 (define-derived-mode js-json-mode prog-mode "JSON"
+  "Major mode to visit JSON data."
   :syntax-table js-mode-syntax-table
   (js--mode-setup) ;Reuse most of `js-mode', but not as parent (bug#67463).
   (setq-local js-enabled-frameworks nil)
@@ -4175,6 +4172,10 @@ could set `js-jsx-syntax' to t in your init file, or in a
 one of the aforementioned options instead of using this mode."
   :group 'js
   (js-jsx-enable)
+  ;; According to the comment after `js-jsx-indent-level' we don't use
+  ;;  `sgml-basic-offset' any more.
+  ;;(setq-local editorconfig-indent-size-vars
+  ;;            '(js-indent-level sgml-basic-offset))
   (setq-local comment-region-function #'js-jsx--comment-region)
   (js-use-syntactic-mode-name))
 

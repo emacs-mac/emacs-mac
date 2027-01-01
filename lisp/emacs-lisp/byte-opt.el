@@ -1,6 +1,6 @@
 ;;; byte-opt.el --- the optimization passes of the emacs-lisp byte compiler -*- lexical-binding: t -*-
 
-;; Copyright (C) 1991, 1994, 2000-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1991, 1994, 2000-2027 Free Software Foundation, Inc.
 
 ;; Author: Jamie Zawinski <jwz@lucid.com>
 ;;	Hallvard Furuseth <hbf@ulrik.uio.no>
@@ -1771,7 +1771,7 @@ See Info node `(elisp) Integer Basics'."
          ;; json.c
          json-serialize json-parse-string
          ;; keyboard.c
-         posn-at-point posn-at-x-y
+         posn-at-point posn-at-x-y posn-point
          ;; keymap.c
          copy-keymap keymap-parent keymap-prompt make-keymap make-sparse-keymap
          ;; lread.c

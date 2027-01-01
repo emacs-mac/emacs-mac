@@ -1,6 +1,6 @@
 ;;; ox.el --- Export Framework for Org Mode          -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2012-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2012-2027 Free Software Foundation, Inc.
 
 ;; Author: Nicolas Goaziou <mail@nicolasgoaziou.fr>
 ;; Maintainer: Ihor Radchenko <yantar92 at posteo dot net>
@@ -7137,7 +7137,7 @@ appropriate for `tabulated-list-print'."
 		;; Age.
 		(let ((info (nth 2 entry)))
 		  (if (processp info) (symbol-name (process-status info))
-		    (format-seconds "%h:%.2m" (float-time (time-since info)))))
+		    (format-seconds "%h:%.2m" (time-since info))))
 		;; Source.
 		(if (stringp source) source (buffer-name source))))))
      org-export-stack-contents)))

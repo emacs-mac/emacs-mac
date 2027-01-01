@@ -1,6 +1,6 @@
 /* Communication module for Android terminals.
 
-Copyright (C) 2023-2026 Free Software Foundation, Inc.
+Copyright (C) 2023-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -618,7 +618,7 @@ does not have any corresponding data.  In that case, use
 
       if (ckd_add (&length, length, rc)
 	  || PTRDIFF_MAX - length < BUFSIZ)
-	memory_full (PTRDIFF_MAX);
+	memory_full_up ();
 
       if (rc < 0)
 	return unbind_to (ref, Qnil);

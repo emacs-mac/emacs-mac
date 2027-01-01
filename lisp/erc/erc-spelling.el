@@ -1,6 +1,6 @@
 ;;; erc-spelling.el --- use flyspell in ERC  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 2005-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2005-2027 Free Software Foundation, Inc.
 
 ;; Author: Jorgen Schaefer <forcer@forcix.cx>
 ;; Maintainer: Amin Bandali <bandali@gnu.org>, F. Jason Park <jp@neverwas.me>
@@ -49,7 +49,7 @@
   ((remove-hook 'erc-connect-pre-hook #'erc-spelling-init)
    (dolist (buffer (erc-buffer-list))
      (remove-hook 'flyspell-incorrect-hook #'erc-spelling--flyspell-check t)
-     (with-current-buffer buffer (flyspell-mode 0)))))
+     (with-current-buffer buffer (flyspell-mode -1)))))
 
 (defcustom erc-spelling-dictionaries nil
   "An alist mapping buffer names to dictionaries.

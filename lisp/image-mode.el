@@ -1,6 +1,6 @@
 ;;; image-mode.el --- support for visiting image files  -*- lexical-binding: t -*-
 ;;
-;; Copyright (C) 2005-2026 Free Software Foundation, Inc.
+;; Copyright (C) 2005-2027 Free Software Foundation, Inc.
 ;;
 ;; Author: Richard Stallman <rms@gnu.org>
 ;; Keywords: multimedia
@@ -463,6 +463,8 @@ call."
 					 (frame-text-height frame))
 				   (cons frame-width frame-height)
 				   window-configuration))))))
+
+(push '(image-mode-saved-params . :never) frameset-filter-alist)
 
 ;;; Image Mode setup
 

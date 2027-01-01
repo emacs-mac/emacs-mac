@@ -1,5 +1,5 @@
 /* Header for Cygwin support routines.
-   Copyright (C) 2011-2026 Free Software Foundation, Inc.
+   Copyright (C) 2011-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -18,7 +18,6 @@ along with GNU Emacs.  If not, see <https://www.gnu.org/licenses/>.  */
 
 #ifndef CYGW32_H
 #define CYGW32_H
-#include <config.h>
 #include <windef.h>
 #include <sys/cygwin.h>
 #include <wchar.h>

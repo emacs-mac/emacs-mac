@@ -1,6 +1,6 @@
 /* emacs-module.h - GNU Emacs module API.
 
-Copyright (C) 2015-2026 Free Software Foundation, Inc.
+Copyright (C) 2015-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -213,6 +213,25 @@ struct emacs_env_31
 @module_env_snippet_30@
 
 @module_env_snippet_31@
+};
+
+struct emacs_env_32
+{
+@module_env_snippet_25@
+
+@module_env_snippet_26@
+
+@module_env_snippet_27@
+
+@module_env_snippet_28@
+
+@module_env_snippet_29@
+
+@module_env_snippet_30@
+
+@module_env_snippet_31@
+
+@module_env_snippet_32@
 };
 
 /* Every module should define a function as follows.  */

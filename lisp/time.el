@@ -1,6 +1,6 @@
 ;;; time.el --- display time, load and mail indicator in mode line of Emacs  -*- lexical-binding: t -*-
 
-;; Copyright (C) 1985-1987, 1993-1994, 1996, 2000-2026 Free Software
+;; Copyright (C) 1985-1987, 1993-1994, 1996, 2000-2027 Free Software
 ;; Foundation, Inc.
 
 ;; Maintainer: emacs-devel@gnu.org
@@ -708,9 +708,7 @@ point."
   (interactive "i\nP")
   (let ((str
          (format-seconds (or format "%Y, %D, %H, %M, %z%S")
-			 (time-convert
-			  (time-since before-init-time)
-			  'integer))))
+			  (time-since before-init-time))))
     (if here
         (insert str)
       (if (called-interactively-p 'interactive)

@@ -1,5 +1,5 @@
 /* Definitions and headers for communication on the Microsoft Windows API.
-   Copyright (C) 1995, 2001-2026 Free Software Foundation, Inc.
+   Copyright (C) 1995, 2001-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -871,6 +871,8 @@ typedef BOOL (WINAPI * AppendMenuW_Proc) (
     IN UINT,
     IN UINT_PTR,
     IN LPCWSTR);
+
+extern struct font *w32_system_remap_font;
 
 extern HWND w32_system_caret_hwnd;
 extern int w32_system_caret_height;

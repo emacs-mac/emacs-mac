@@ -1,6 +1,6 @@
 ;;; cal-coptic.el --- calendar functions for the Coptic/Ethiopic calendars  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1995, 1997, 2001-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1995, 1997, 2001-2027 Free Software Foundation, Inc.
 
 ;; Author: Edward M. Reingold <reingold@cs.uiuc.edu>
 ;; Maintainer: emacs-devel@gnu.org
@@ -122,7 +122,7 @@ Defaults to today's date if DATE is not given."
            (dayname nil)
            (month (number-to-string m))
            (year (number-to-string y)))
-        (mapconcat #'eval calendar-date-display-form "")))))
+        (mapconcat #'eval calendar-date-display-form)))))
 
 ;;;###cal-autoload
 (defun calendar-coptic-print-date ()

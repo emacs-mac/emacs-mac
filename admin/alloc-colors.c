@@ -1,6 +1,6 @@
 /* Allocate X colors.  Used for testing with dense colormaps.
 
-Copyright (C) 2001-2026 Free Software Foundation, Inc.
+Copyright (C) 2001-2027 Free Software Foundation, Inc.
 
 This file is part of GNU Emacs.
 
@@ -52,7 +52,7 @@ main (int argc, char **argv)
   int opt, ncolors = 0, i;
   XColor *allocated;
   int nallocated;
-  XColor color;
+  XColor color = {0};
   Colormap cmap;
 
   while ((opt = getopt (argc, argv, "n:")) != EOF)
@@ -76,7 +76,6 @@ main (int argc, char **argv)
 
   allocated = malloc (ncolors * sizeof *allocated);
   nallocated = 0;
-  memset (&color, 0, sizeof color);
 
   while (nallocated < ncolors
 	 && color.red < 65536)

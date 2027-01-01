@@ -1,6 +1,6 @@
 /* Copy access control list from one file to another.  -*- coding: utf-8 -*-
 
-   Copyright (C) 2002-2003, 2005-2026 Free Software Foundation, Inc.
+   Copyright (C) 2002-2003, 2005-2027 Free Software Foundation, Inc.
 
    This program is free software: you can redistribute it and/or modify
    it under the terms of the GNU General Public License as published by
@@ -89,7 +89,7 @@ qcopy_acl (const char *src_name, int source_desc, const char *dst_name,
      to copy */
   if (ret == 0)
     {
-      ret = source_desc <= 0 || dest_desc <= 0
+      ret = source_desc < 0 || dest_desc < 0
         ? attr_copy_file (src_name, dst_name, is_attr_permissions, NULL)
         : attr_copy_fd (src_name, source_desc, dst_name, dest_desc,
                         is_attr_permissions, NULL);

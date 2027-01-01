@@ -1,6 +1,6 @@
 ;;; goto-addr.el --- click to browse URL or to send to e-mail address  -*- lexical-binding: t; -*-
 
-;; Copyright (C) 1995, 2000-2026 Free Software Foundation, Inc.
+;; Copyright (C) 1995, 2000-2027 Free Software Foundation, Inc.
 
 ;; Author: Eric Ding <ericding@alum.mit.edu>
 ;; Maintainer: emacs-devel@gnu.org
@@ -241,13 +241,10 @@ using `browse-url-secondary-browser-function' instead."
   (interactive (list last-input-event))
   (save-excursion
     (if event (posn-set-point (event-end event)))
-    (let ((address (save-excursion (goto-address-find-address-at-point))))
-      (if (and address
-               (save-excursion
-                 (goto-char (previous-single-char-property-change
-                             (point) 'goto-address nil
-                             (line-beginning-position)))
-                 (not (looking-at goto-address-url-regexp))))
+    (let ((address
+           (unless (bounds-of-thing-at-point 'url)
+             (save-excursion (goto-address-find-address-at-point)))))
+      (if address
           (compose-mail address)
         (if-let* ((url (browse-url-url-at-point)))
             (browse-url-button-open-url url)
